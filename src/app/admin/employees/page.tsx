@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/billing";
 import { COMPANY_TIMEZONE, fmtCalendarDate, fmtDuration, fmtTime, tzLabel, workedMinutes } from "@/lib/time";
 import StatusBadge from "@/components/employee/StatusBadge";
+import WorkingNow from "@/components/admin/WorkingNow";
 
 export default async function EmployeesPage({ searchParams }: { searchParams: { view?: string } }) {
   const showArchived = searchParams.view === "archived";
@@ -18,7 +19,6 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
     orderBy: showArchived ? [{ archivedAt: "desc" }] : [{ status: "asc" }, { createdAt: "desc" }]
   });
   const now = new Date();
-  const clockedIn = employees.filter((e) => e.timeEntries.length > 0);
 
   return (
     <div className="space-y-8">
@@ -44,35 +44,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
         </Link>
       </div>
 
-      {!showArchived && (
-      <section className="rounded-lg border border-ink-900/10 bg-white p-5">
-        <h2 className="font-semibold text-ink-900">Working right now ({clockedIn.length})</h2>
-        {clockedIn.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-700">Nobody is clocked in.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-ink-900/10">
-            {clockedIn.map((e) => {
-              const t = e.timeEntries[0];
-              return (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <div>
-                    <Link href={`/admin/employees/${e.id}`} className="font-medium text-ink-900 hover:text-brand-600">
-                      {e.user.name}
-                    </Link>
-                    <span className="text-ink-700"> for {t.assignment.client.companyName || t.assignment.client.name}</span>
-                    {t.breakStartedAt && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">On break</span>}
-                  </div>
-                  <div className="text-ink-700">
-                    since {fmtTime(t.clockIn, COMPANY_TIMEZONE)} ·{" "}
-                    <span className="font-medium text-ink-900">{fmtDuration(workedMinutes(t, now))}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-      )}
+      {!showArchived && <WorkingNow />}
 
       <div className="overflow-x-auto rounded-lg border border-ink-900/10 bg-white">
         <table className="w-full min-w-[820px] text-sm">

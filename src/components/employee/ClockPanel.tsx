@@ -107,7 +107,7 @@ export default function ClockPanel({
         setGeoNote(
           geo.issue === "denied"
             ? "Location is blocked for this app, so Talnt will see this punch without a location. Turn on location for your browser in your phone settings."
-            : "We could not get your location this time. Your punch was still saved."
+            : "Your punch was saved, but your phone could not find your location. Turn on Location in your phone's settings (on Android, also turn on Google Location Accuracy), then next time tap Allow if your browser asks."
         );
       }
       act(() => fn(geo), after);

@@ -15,11 +15,20 @@ export const GEO_ISSUE_TEXT: Record<GeoIssue, string> = {
   unsupported: "Phone does not support location"
 };
 
-/** Runs in the browser. Never throws: a missing location is recorded, not blocking. */
-export function readLocation(timeoutMs = 12000): Promise<GeoReading> {
+/** Runs in the browser. Never throws: a missing location is recorded, not blocking.
+ *  Tries precise GPS first; if the phone can't get a fix (indoors, GPS off), falls back to a
+ *  rougher Wi-Fi/cell location, which also accepts a reading from the last 10 minutes. */
+export async function readLocation(): Promise<GeoReading> {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
-    return Promise.resolve({ ok: false, issue: "unsupported" });
+    return { ok: false, issue: "unsupported" };
   }
+  const precise = await tryLocation({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  if (precise.ok || precise.issue === "denied") return precise;
+  const rough = await tryLocation({ enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+  return rough.ok ? rough : precise;
+}
+
+function tryLocation(options: PositionOptions): Promise<GeoReading> {
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (pos) =>
@@ -34,7 +43,7 @@ export function readLocation(timeoutMs = 12000): Promise<GeoReading> {
           ok: false,
           issue: err.code === err.PERMISSION_DENIED ? "denied" : err.code === err.TIMEOUT ? "timeout" : "unavailable"
         }),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60000 }
+      options
     );
   });
 }

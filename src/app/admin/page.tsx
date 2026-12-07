@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getClientSummary, formatCents } from "@/lib/billing";
+import WorkingNow from "@/components/admin/WorkingNow";
 
 export default async function AdminHomePage() {
   const [clients, leads] = await Promise.all([
@@ -14,6 +15,7 @@ export default async function AdminHomePage() {
 
   return (
     <div>
+      <div className="mb-8"><WorkingNow /></div>
       <h1 className="text-2xl font-bold text-ink-900">Quote Requests</h1>
       <div className="mt-4 overflow-hidden rounded-lg border border-ink-900/10 bg-white">
         <table className="w-full text-sm">
