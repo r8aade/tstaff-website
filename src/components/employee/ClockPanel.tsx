@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { clockIn, clockOut, endBreak, startBreak, type ActionResult } from "@/app/app/actions";
 import { fmtDuration, fmtTime, tzAbbr, tzLabel } from "@/lib/time";
 import { readLocation, type GeoIssue, type GeoReading } from "@/lib/geo";
-import LocationHelp from "@/components/employee/LocationHelp";
+import LocationHelp, { detectDevice } from "@/components/employee/LocationHelp";
 
 type Shift = { start: string; end: string } | null;
 type Assignment = { id: string; clientName: string; clientTz: string; shift: Shift };
@@ -95,21 +95,40 @@ export default function ClockPanel({
   const [notes, setNotes] = useState("");
   const [confirmOut, setConfirmOut] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [geoProblem, setGeoProblem] = useState<{ issue: GeoIssue; retry: () => void } | null>(null);
+  const [geoProblem, setGeoProblem] = useState<{ issue: GeoIssue; retry: () => void; useApprox?: () => void } | null>(null);
+  const [onComputer, setOnComputer] = useState(false);
+  useEffect(() => setOnComputer(!detectDevice().isPhone), []);
 
   /** Location is required: get it first, and only run the clock action once we have it.
-   *  If the device can't share it, show device-specific steps and a Try again button. */
-  function actWithLocation(fn: (geo: GeoReading) => Promise<ActionResult>, after?: () => void) {
+   *  If the device can't share it, show device-specific steps and a Try again button.
+   *  On a computer (not a phone) that can't find itself, staff may choose the rough
+   *  internet-connection location instead; we still push them to use their phone. */
+  function actWithLocation(fn: (geo: GeoReading, approx: boolean) => Promise<ActionResult>, after?: () => void) {
     setError(null);
     setLocating(true);
     readLocation().then((geo) => {
       setLocating(false);
-      if (!geo.ok) {
-        setGeoProblem({ issue: geo.issue, retry: () => actWithLocation(fn, after) });
+      if (geo.ok) {
+        setGeoProblem(null);
+        act(() => fn(geo, false), after);
         return;
       }
-      setGeoProblem(null);
-      act(() => fn(geo), after);
+      const retry = () => actWithLocation(fn, after);
+      const canApprox = !detectDevice().isPhone && geo.issue !== "denied";
+      setGeoProblem({
+        issue: geo.issue,
+        retry,
+        useApprox: canApprox
+          ? () => {
+              setGeoProblem(null);
+              act(async () => {
+                const res = await fn(geo, true);
+                if (!res.ok) setGeoProblem({ issue: geo.issue, retry });
+                return res;
+              }, after);
+            }
+          : undefined
+      });
     });
   }
   const busy = pending || locating;
@@ -190,7 +209,7 @@ export default function ClockPanel({
               <ScheduleNote note={scheduleNote(assignments.find((a) => a.id === selected)?.shift ?? null, now, employeeTz, null)} />
               <button
                 disabled={busy || !selected}
-                onClick={() => actWithLocation((geo) => clockIn(selected, geo))}
+                onClick={() => actWithLocation((geo, approx) => clockIn(selected, geo, approx))}
                 className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}
               >
                 {locating ? "Getting location..." : pending ? "Clocking in..." : "Clock In"}
@@ -266,7 +285,7 @@ export default function ClockPanel({
                   disabled={busy}
                   onClick={() =>
                     actWithLocation(
-                      (geo) => clockOut(notes, geo),
+                      (geo, approx) => clockOut(notes, geo, approx),
                       () => {
                         setNotes("");
                         setConfirmOut(false);
@@ -284,7 +303,14 @@ export default function ClockPanel({
       )}
 
       {error && <p className="mt-3 text-center text-sm text-red-600">{error}</p>}
-      {geoProblem && <LocationHelp issue={geoProblem.issue} onRetry={geoProblem.retry} busy={busy} />}
+      {geoProblem && (
+        <LocationHelp issue={geoProblem.issue} onRetry={geoProblem.retry} onApprox={geoProblem.useApprox} busy={busy} />
+      )}
+      {onComputer && !geoProblem && (
+        <p className="mt-3 rounded-xl bg-brand-50 p-3 text-sm text-ink-900">
+          Please clock in and out from your <strong>phone</strong> when you can (open talntstaffing.com/app). Phones give Talnt your exact location.
+        </p>
+      )}
       <p className="mt-4 text-center text-xs text-ink-700">
         Location is required to clock in and out. It is recorded only at those two moments, never in between.
       </p>

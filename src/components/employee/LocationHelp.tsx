@@ -82,7 +82,17 @@ function steps(device: Device, browser: Browser): string[] {
   }
 }
 
-export default function LocationHelp({ issue, onRetry, busy }: { issue: GeoIssue; onRetry: () => void; busy: boolean }) {
+export default function LocationHelp({
+  issue,
+  onRetry,
+  onApprox,
+  busy
+}: {
+  issue: GeoIssue;
+  onRetry: () => void;
+  onApprox?: () => void;
+  busy: boolean;
+}) {
   const { device, browser, isPhone } = detectDevice();
   const what = isPhone ? "phone" : "computer";
   const why =
@@ -99,6 +109,12 @@ export default function LocationHelp({ issue, onRetry, busy }: { issue: GeoIssue
       <p className="font-semibold">Turn on location to clock in</p>
       <p className="mt-1">{why} Talnt needs your location when you clock in.</p>
       <p className="mt-1 text-xs text-ink-700">Reason code: {issue}{isPhone ? "" : " · computer"} · {device} · {browser}</p>
+      {!isPhone && (
+        <p className="mt-3 rounded-lg bg-white p-3">
+          <strong>Best fix: use your phone.</strong> Open <strong>talntstaffing.com/app</strong> on your phone, sign in, and clock in there. Phones find your location reliably.
+        </p>
+      )}
+      {!isPhone && <p className="mt-3 font-medium">Or fix this computer:</p>}
       <ol className="mt-3 list-decimal space-y-1.5 pl-5">
         {steps(device, browser).map((s) => (
           <li key={s}>{s}</li>
@@ -112,6 +128,21 @@ export default function LocationHelp({ issue, onRetry, busy }: { issue: GeoIssue
       >
         {busy ? "Checking location..." : "Try again"}
       </button>
+      {onApprox && (
+        <>
+          <button
+            type="button"
+            onClick={onApprox}
+            disabled={busy}
+            className="mt-2 w-full rounded-xl border border-ink-900/20 bg-white px-4 py-3 text-sm font-semibold text-ink-900 disabled:opacity-60"
+          >
+            No phone right now? Use approximate location from this computer
+          </button>
+          <p className="mt-1 text-center text-xs text-ink-700">
+            Uses your internet connection&apos;s area (about city level). Talnt will see this punch as approximate.
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -48,6 +48,27 @@ function tryLocation(options: PositionOptions): Promise<GeoReading> {
   });
 }
 
+/** Rough location from the visitor's internet connection (Vercel adds these headers on the live
+ *  site). Used when a computer can't report its own location. City-level only, and a VPN can fake
+ *  it, so it's stored with a large accuracy and an "ip|City, CC" marker the admin screens show. */
+export const IP_ACCURACY_M = 25000;
+export function ipGeo(h: { get(name: string): string | null }): {
+  lat: number; lng: number; accuracy: number; issue: string;
+} | null {
+  const lat = Number(h.get("x-vercel-ip-latitude"));
+  const lng = Number(h.get("x-vercel-ip-longitude"));
+  if (!h.get("x-vercel-ip-latitude") || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  let city = h.get("x-vercel-ip-city") ?? "";
+  try { city = decodeURIComponent(city); } catch { /* keep raw */ }
+  const place = [city, h.get("x-vercel-ip-country")].filter(Boolean).join(", ").slice(0, 80);
+  return { lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4, accuracy: IP_ACCURACY_M, issue: `ip|${place}` };
+}
+
+/** "Quezon City, PH" if this punch used internet location, else null. */
+export function ipPlace(issue: string | null): string | null {
+  return issue?.startsWith("ip|") ? issue.slice(3) || "unknown area" : null;
+}
+
 /** Server side: turn whatever the phone sent into safe database fields. */
 export function cleanGeo(input: unknown): { lat: number | null; lng: number | null; accuracy: number | null; issue: string | null } {
   const g = input as Partial<{ ok: boolean; lat: unknown; lng: unknown; accuracy: unknown; issue: unknown }> | null;

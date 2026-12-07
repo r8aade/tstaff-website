@@ -7,7 +7,7 @@ import { calendarDate, fmtCalendarDate, fromLocalInput, tzAbbr } from "@/lib/tim
 import { VACATION_ELIGIBLE_MONTHS, requestHours, vacationEligibleFrom } from "@/lib/timeoff";
 import { checkShiftTimes, findOverlap } from "@/lib/timeApproval";
 import { saveDocument } from "@/lib/onboarding";
-import { cleanGeo } from "@/lib/geo";
+import { cleanGeo, ipGeo } from "@/lib/geo";
 import { headers } from "next/headers";
 import { AGREEMENT_STEP_LABEL, getAgreement, isAgreementKey } from "@/lib/agreements";
 import { buildSignedPdf } from "@/lib/signedPdf";
@@ -24,11 +24,23 @@ async function run(fn: () => Promise<void>): Promise<ActionResult> {
   }
 }
 
+/** Location is required. Use the device's location; if a computer can't give one (but didn't
+ *  block it), fall back to the internet connection's rough location. */
+function punchLocation(geo: unknown, approx: boolean) {
+  const g = cleanGeo(geo);
+  if (g.lat !== null) return g;
+  if (approx === true && g.issue !== "denied") {
+    const ip = ipGeo(headers());
+    if (ip) return ip;
+  }
+  throw new Error("Location is required. Turn on location and try again.");
+}
+
 async function openEntryFor(employeeId: string) {
   return prisma.timeEntry.findFirst({ where: { employeeId, status: "OPEN" } });
 }
 
-export async function clockIn(assignmentId: string, geo?: unknown): Promise<ActionResult> {
+export async function clockIn(assignmentId: string, geo?: unknown, approx = false): Promise<ActionResult> {
   return run(async () => {
     const employee = await requireEmployee();
     if (await openEntryFor(employee.id)) throw new Error("You are already clocked in.");
@@ -38,8 +50,7 @@ export async function clockIn(assignmentId: string, geo?: unknown): Promise<Acti
     });
     if (!assignment) throw new Error("That client is not on your active list.");
 
-    const g = cleanGeo(geo);
-    if (g.lat === null) throw new Error("Location is required. Turn on location and try again.");
+    const g = punchLocation(geo, approx);
     await prisma.timeEntry.create({
       data: {
         employeeId: employee.id,
@@ -77,7 +88,7 @@ export async function endBreak(): Promise<ActionResult> {
   });
 }
 
-export async function clockOut(notes: string, geo?: unknown): Promise<ActionResult> {
+export async function clockOut(notes: string, geo?: unknown, approx = false): Promise<ActionResult> {
   return run(async () => {
     const employee = await requireEmployee();
     const entry = await openEntryFor(employee.id);
@@ -87,8 +98,7 @@ export async function clockOut(notes: string, geo?: unknown): Promise<ActionResu
     const extraBreak = entry.breakStartedAt
       ? Math.round((now.getTime() - entry.breakStartedAt.getTime()) / 60000)
       : 0;
-    const g = cleanGeo(geo);
-    if (g.lat === null) throw new Error("Location is required. Turn on location and try again.");
+    const g = punchLocation(geo, approx);
 
     await prisma.timeEntry.update({
       where: { id: entry.id },

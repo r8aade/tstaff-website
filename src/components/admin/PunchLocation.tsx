@@ -1,4 +1,4 @@
-import { GEO_ISSUE_TEXT, distanceKm, mapUrl, type GeoIssue } from "@/lib/geo";
+import { GEO_ISSUE_TEXT, distanceKm, ipPlace, mapUrl, type GeoIssue } from "@/lib/geo";
 
 type Entry = {
   clockOut: Date | null;
@@ -25,6 +25,18 @@ function Point({
   accuracy: number | null;
   issue: string | null;
 }) {
+  const place = ipPlace(issue);
+  if (lat !== null && lng !== null && place) {
+    return (
+      <span className="text-amber-700">
+        {label}:{" "}
+        <a href={mapUrl(lat, lng)} target="_blank" rel="noopener noreferrer" className="underline">
+          approximate
+        </a>{" "}
+        (internet location, {place})
+      </span>
+    );
+  }
   if (lat !== null && lng !== null) {
     return (
       <span>
@@ -67,5 +79,5 @@ export default function PunchLocation({ entry: e, compact }: { entry: Entry; com
 
 /** True if a punch from the phone came in without a location. */
 export function missingLocation(e: Entry): boolean {
-  return !!e.clockInGeoIssue || (!!e.clockOut && !!e.clockOutGeoIssue);
+  return e.clockInLat === null || (!!e.clockOut && e.clockOutLat === null);
 }
