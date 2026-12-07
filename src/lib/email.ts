@@ -1,3 +1,5 @@
+import { siteUrl } from "@/lib/passwordToken";
+
 type LeadNotification = {
   name: string;
   phone: string;
@@ -58,7 +60,7 @@ export async function sendIntakeNotification(i: {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return;
   const notifyTo = process.env.LEAD_NOTIFICATION_EMAIL ?? "hire@talntstaffing.com";
-  const base = process.env.NEXTAUTH_URL ?? "https://www.talntstaffing.com";
+  const base = siteUrl();
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

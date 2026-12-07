@@ -8,7 +8,11 @@ export const SETUP_LINK_DAYS = 7;
 
 const hash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
+/** The public address to put in emails. On the live site this is always talntstaffing.com:
+ *  the env URLs there point at Vercel's own *.vercel.app address, which Vercel locks to
+ *  team members, so people outside the team hit a "request access" wall. */
 export function siteUrl(): string {
+  if (process.env.VERCEL_ENV === "production") return "https://www.talntstaffing.com";
   return (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://www.talntstaffing.com").replace(/\/$/, "");
 }
 
