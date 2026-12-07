@@ -90,12 +90,15 @@ export default function LocationHelp({ issue, onRetry, busy }: { issue: GeoIssue
       ? `Location is blocked for this site on your ${what}.`
       : issue === "unsupported"
         ? `This browser can't share your location. Try ${device === "ios" ? "Safari" : "Chrome"}.`
-        : `Your ${what} could not find your location.`;
+        : issue === "timeout"
+          ? `Your ${what} took too long to find your location (Windows and Wi-Fi can be slow the first time).`
+          : `Your ${what} could not find your location.`;
 
   return (
     <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-ink-900">
       <p className="font-semibold">Turn on location to clock in</p>
       <p className="mt-1">{why} Talnt needs your location when you clock in.</p>
+      <p className="mt-1 text-xs text-ink-700">Reason code: {issue}{isPhone ? "" : " · computer"} · {device} · {browser}</p>
       <ol className="mt-3 list-decimal space-y-1.5 pl-5">
         {steps(device, browser).map((s) => (
           <li key={s}>{s}</li>

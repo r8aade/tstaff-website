@@ -22,9 +22,9 @@ export async function readLocation(): Promise<GeoReading> {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     return { ok: false, issue: "unsupported" };
   }
-  const precise = await tryLocation({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  const precise = await tryLocation({ enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   if (precise.ok || precise.issue === "denied") return precise;
-  const rough = await tryLocation({ enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+  const rough = await tryLocation({ enableHighAccuracy: false, timeout: 30000, maximumAge: 600000 });
   return rough.ok ? rough : precise;
 }
 
