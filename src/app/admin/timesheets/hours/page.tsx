@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { COMPANY_TIMEZONE, calendarDate, fmtTime, tzAbbr, workedMinutes, ymdInTz } from "@/lib/time";
+import { COMPANY_TIMEZONE, calendarDate, fmtTime, tzAbbr, ymdInTz } from "@/lib/time";
 import {
   OT_WEEKLY_MINUTES,
   addDays,
@@ -12,7 +12,7 @@ import {
   viewRange,
   type HoursView
 } from "@/lib/hours";
-import StatusBadge from "@/components/employee/StatusBadge";
+import HoursBreakdown from "@/components/admin/HoursBreakdown";
 import { HOURS_PER_DAY, PAID_TIME_OFF_TYPES } from "@/lib/timeoff";
 
 export const dynamic = "force-dynamic";
@@ -27,11 +27,6 @@ const fmtDay = (ymd: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(`${ymd}T00:00:00Z`));
 const shortDay = (ymd: string) => fmtDay(ymd, { weekday: "short", month: "numeric", day: "numeric" });
 const longDay = (ymd: string) => fmtDay(ymd, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
-/** Time, with the date in front when it falls on a different day than the row's. */
-const stamp = (at: Date, rowYmd: string) => {
-  const y = ymdInTz(at, COMPANY_TIMEZONE);
-  return `${y === rowYmd ? "" : `${shortDay(y)} `}${fmtTime(at, COMPANY_TIMEZONE)}`;
-};
 const md = (ymd: string) => fmtDay(ymd, { month: "short", day: "numeric" });
 
 function Cell({ minutes, ot, strong }: { minutes: number; ot?: number; strong?: boolean }) {
@@ -53,7 +48,7 @@ function Cell({ minutes, ot, strong }: { minutes: number; ot?: number; strong?: 
 export default async function HoursPage({
   searchParams
 }: {
-  searchParams: { view?: string; date?: string; employee?: string };
+  searchParams: { view?: string; date?: string; employee?: string; tz?: string };
 }) {
   const view: HoursView = VIEWS.some((v) => v.key === searchParams.view) ? (searchParams.view as HoursView) : "period";
   const today = ymdInTz(new Date(), COMPANY_TIMEZONE);
@@ -97,8 +92,12 @@ export default async function HoursPage({
     }
   }
 
-  const hours = computeHours(shifts, r.loadFrom, r.loadTo, now);
-  const unapproved = computeHours(shifts.filter((s) => s.status !== "APPROVED"), r.loadFrom, r.loadTo, now);
+  // "Talnt time" (default) or each employee's own time zone. Changes where days split.
+  const tzMode = searchParams.tz === "employee" ? "employee" : "talnt";
+  const empTz = new Map(employees.map((e) => [e.id, e.timezone]));
+  const tzOf = (id: string) => (tzMode === "employee" ? empTz.get(id) ?? COMPANY_TIMEZONE : COMPANY_TIMEZONE);
+  const hours = computeHours(shifts, r.loadFrom, r.loadTo, now, tzOf);
+  const unapproved = computeHours(shifts.filter((s) => s.status !== "APPROVED"), r.loadFrom, r.loadTo, now, tzOf);
   const rows = employees.filter(
     (e) => e.status === "ACTIVE" || sumDays(hours.get(e.id), days).minutes >= 0.5 || (ptoByEmployee.get(e.id) ?? 0) > 0
   );
@@ -113,22 +112,29 @@ export default async function HoursPage({
   );
   const pendingMinutes = rows.reduce((t, e) => t + sumDays(unapproved.get(e.id), days).minutes, 0);
 
-  const href = (p: { view?: HoursView; date?: string; employee?: string | null }) => {
+  const href = (p: { view?: HoursView; date?: string; employee?: string | null; tz?: "talnt" | "employee" }) => {
     const q = new URLSearchParams({ view: p.view ?? view, date: p.date ?? date });
     const emp = p.employee === undefined ? searchParams.employee : p.employee;
     if (emp) q.set("employee", emp);
-    return `/admin/timesheets/hours?${q.toString()}`;
+    if ((p.tz ?? tzMode) === "employee") q.set("tz", "employee");
+    return `/admin/timesheets/hours?${q.toString()}${emp ? "#breakdown" : ""}`;
   };
+  const open = (id: string) => href({ employee: id });
   const label = view === "day" ? longDay(r.first) : `${md(r.first)} – ${md(r.last)}`;
 
   const detail = searchParams.employee ? employees.find((e) => e.id === searchParams.employee) : undefined;
-  const detailShifts = detail
-    ? shifts.filter(
-        (s) =>
-          s.employeeId === detail.id &&
-          days.some((d) => hours.get(detail.id)?.shiftIds.get(d)?.includes(s.id))
-      )
-    : [];
+  const shiftInfo = new Map(
+    shifts.map((s) => [
+      s.id,
+      {
+        client: s.assignment.client.companyName || s.assignment.client.name,
+        status: s.status,
+        notes: s.notes,
+        clockIn: s.clockIn,
+        clockOut: s.clockOut
+      }
+    ])
+  );
 
   return (
     <div className="space-y-6">
@@ -139,7 +145,8 @@ export default async function HoursPage({
           </Link>
           <h1 className="mt-1 text-2xl font-bold text-ink-900">Hours</h1>
           <p className="text-sm text-ink-700">
-            Talnt time ({tzAbbr(COMPANY_TIMEZONE)}). Weeks run Sunday to Saturday; pay periods are two weeks. Overtime is
+            {tzMode === "talnt" ? `Talnt time (${tzAbbr(COMPANY_TIMEZONE)})` : "Each employee's own time"}. Click any
+            number to see the shifts behind it. Weeks run Sunday to Saturday; pay periods are two weeks. Overtime is
             hours past {OT_WEEKLY_MINUTES / 60} in a week. Shifts past midnight are split across both days.
           </p>
         </div>
@@ -167,6 +174,24 @@ export default async function HoursPage({
           <Link href={href({ date: r.next })} className="px-3 py-1.5 text-ink-900 hover:bg-ink-900/5" aria-label="Next">
             ›
           </Link>
+        </div>
+        <div className="inline-flex rounded-lg border border-ink-900/15 bg-white p-0.5">
+          {(
+            [
+              ["talnt", `Talnt time (${tzAbbr(COMPANY_TIMEZONE)})`],
+              ["employee", "Employee's time"]
+            ] as const
+          ).map(([k, l]) => (
+            <Link
+              key={k}
+              href={href({ tz: k })}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+                k === tzMode ? "bg-ink-900 text-white" : "text-ink-900 hover:bg-ink-900/5"
+              }`}
+            >
+              {l}
+            </Link>
+          ))}
         </div>
         <span className="ml-auto" />
         <Link
@@ -215,13 +240,27 @@ export default async function HoursPage({
         </span>
       </div>
 
+      {detail && (
+        <HoursBreakdown
+          name={detail.user.name}
+          employeeId={detail.id}
+          rangeLabel={label}
+          days={days}
+          pieces={hours.get(detail.id)?.pieces ?? []}
+          shifts={shiftInfo}
+          tz={tzOf(detail.id)}
+          ptoMinutes={ptoByEmployee.get(detail.id) ?? 0}
+          closeHref={href({ employee: null })}
+        />
+      )}
+
       {view === "day" ? (
         <div className="overflow-x-auto rounded-lg border border-ink-900/10 bg-white">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-ink-900/[0.03] text-left text-xs uppercase tracking-wide text-ink-700">
               <tr>
                 <th className="px-3 py-2">Employee</th>
-                <th className="px-3 py-2">Shifts (Talnt time)</th>
+                <th className="px-3 py-2">Shifts</th>
                 <th className="px-3 py-2 text-right">Hours</th>
                 <th className="px-3 py-2 text-right">Overtime</th>
                 <th className="px-3 py-2 text-right">Week so far</th>
@@ -248,14 +287,16 @@ export default async function HoursPage({
                         ? "--"
                         : list.map((s) => (
                             <div key={s.id}>
-                              {fmtTime(s.clockIn, COMPANY_TIMEZONE)} – {s.clockOut ? fmtTime(s.clockOut, COMPANY_TIMEZONE) : "now"} ·{" "}
+                              {fmtTime(s.clockIn, tzOf(e.id))} – {s.clockOut ? fmtTime(s.clockOut, tzOf(e.id)) : "now"} ·{" "}
                               {s.assignment.client.companyName || s.assignment.client.name}
                               {s.status !== "APPROVED" && <span className="ml-1 text-xs text-amber-700">(not approved)</span>}
                             </div>
                           ))}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <Cell minutes={d.minutes} />
+                      <Link href={open(e.id)} className="hover:opacity-80">
+                        <Cell minutes={d.minutes} />
+                      </Link>
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{d.otMinutes >= 0.5 ? decHours(d.otMinutes) : "--"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{decHours(sumDays(h, weekSoFar).minutes)}</td>
@@ -333,17 +374,27 @@ export default async function HoursPage({
                         const dh = h?.days.get(d);
                         return (
                           <td key={d} className={`px-1 py-2 text-center ${d === w[0] ? "border-l border-ink-900/10" : ""}`}>
-                            <Cell minutes={dh?.minutes ?? 0} ot={dh?.otMinutes} />
+                            {(dh?.minutes ?? 0) >= 0.5 ? (
+                              <Link href={open(e.id)} className="hover:opacity-80" title="See shifts">
+                                <Cell minutes={dh!.minutes} ot={dh!.otMinutes} />
+                              </Link>
+                            ) : (
+                              <Cell minutes={0} />
+                            )}
                           </td>
                         );
                       }),
                       <td key={`w${i}`} className="px-2 py-2 text-center">
-                        <Cell minutes={sumDays(h, w).minutes} strong />
+                        <Link href={open(e.id)} className="hover:text-brand-600 hover:underline" title="See shifts">
+                          <Cell minutes={sumDays(h, w).minutes} strong />
+                        </Link>
                       </td>
                     ])}
                     {view === "period" && (
                       <td className="border-l border-ink-900/10 px-2 py-2 text-center">
-                        <Cell minutes={all.minutes} strong />
+                        <Link href={open(e.id)} className="hover:text-brand-600 hover:underline" title="See shifts">
+                          <Cell minutes={all.minutes} strong />
+                        </Link>
                       </td>
                     )}
                     <td className={`px-2 py-2 text-center tabular-nums ${view === "week" ? "border-l border-ink-900/10" : ""}`}>
@@ -363,75 +414,6 @@ export default async function HoursPage({
         </div>
       )}
 
-      {detail && (
-        <section className="rounded-lg border border-ink-900/10 bg-white p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold text-ink-900">
-              {detail.user.name} · {label}
-            </h2>
-            <div className="flex gap-4 text-sm">
-              <Link href={`/admin/employees/${detail.id}`} className="text-brand-600">
-                Employee page
-              </Link>
-              <Link href={href({ employee: null })} className="text-ink-700">
-                Close
-              </Link>
-            </div>
-          </div>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-ink-700">
-                <tr>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Client</th>
-                  <th className="py-2 pr-3">Start</th>
-                  <th className="py-2 pr-3">End</th>
-                  <th className="py-2 pr-3 text-right">Shift hours</th>
-                  <th className="py-2 pr-3 text-right">Day total</th>
-                  <th className="py-2 pr-3 text-right">Overtime</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-900/10">
-                {detailShifts.length === 0 && (
-                  <tr>
-                    <td colSpan={9} className="py-4 text-ink-700">
-                      No shifts in this range.
-                    </td>
-                  </tr>
-                )}
-                {[...days].reverse().map((d) => {
-                  const ids = hours.get(detail.id)?.shiftIds.get(d) ?? [];
-                  const list = detailShifts.filter((s) => ids.includes(s.id));
-                  const dh = hours.get(detail.id)?.days.get(d);
-                  return list.map((s, i) => (
-                    <tr key={`${d}-${s.id}`} className="align-top">
-                      <td className="py-2 pr-3 font-medium text-ink-900">{i === 0 ? shortDay(d) : ""}</td>
-                      <td className="py-2 pr-3">{s.assignment.client.companyName || s.assignment.client.name}</td>
-                      <td className="py-2 pr-3 tabular-nums">{stamp(s.clockIn, d)}</td>
-                      <td className="py-2 pr-3 tabular-nums">{s.clockOut ? stamp(s.clockOut, d) : "now"}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{decHours(workedMinutes(s, now))}</td>
-                      <td className="py-2 pr-3 text-right font-semibold tabular-nums">{i === 0 && dh ? decHours(dh.minutes) : ""}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-amber-700">
-                        {i === 0 && dh && dh.otMinutes >= 0.5 ? decHours(dh.otMinutes) : ""}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <StatusBadge status={s.status} />
-                      </td>
-                      <td className="max-w-[16rem] break-words py-2 text-ink-700">{s.notes ?? ""}</td>
-                    </tr>
-                  ));
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-xs text-ink-700">
-            A shift that crosses midnight appears on both days; shift hours show the whole shift, day totals show only that
-            day&apos;s part.
-          </p>
-        </section>
-      )}
     </div>
   );
 }

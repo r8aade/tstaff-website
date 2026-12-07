@@ -37,8 +37,8 @@ export function viewRange(view: HoursView, ymd: string) {
   return { first, last, loadFrom, loadTo, prev: addDays(first, -step), next: addDays(first, step) };
 }
 
-/** Midnight at the start of a Talnt-time calendar day, as a real instant. */
-export const dayStart = (ymd: string) => fromLocalInput(`${ymd}T00:00`, COMPANY_TIMEZONE);
+/** Midnight at the start of a calendar day in a time zone (Talnt time by default), as a real instant. */
+export const dayStart = (ymd: string, tz: string = COMPANY_TIMEZONE) => fromLocalInput(`${ymd}T00:00`, tz);
 
 type ShiftLike = {
   id: string;
@@ -50,17 +50,26 @@ type ShiftLike = {
 };
 
 export type DayHours = { minutes: number; otMinutes: number };
+/** One shift's part on one calendar day (a shift past midnight has two pieces). */
+export type HoursPiece = { shiftId: string; ymd: string; start: Date; end: Date; minutes: number; otMinutes: number; open: boolean };
 export type EmployeeHours = {
   days: Map<string, DayHours>; // only days inside loadFrom..loadTo
   shiftIds: Map<string, string[]>; // day -> shifts touching it
+  pieces: HoursPiece[]; // in time order
 };
 
 /**
  * Split each shift at Talnt-time midnights, take breaks out proportionally, then walk each
  * employee's week in time order: the first 40 hours are regular, the rest overtime.
  */
-export function computeHours(shifts: ShiftLike[], loadFrom: string, loadTo: string, now = new Date()) {
-  type Piece = { employeeId: string; shiftId: string; ymd: string; start: number; minutes: number };
+export function computeHours(
+  shifts: ShiftLike[],
+  loadFrom: string,
+  loadTo: string,
+  now = new Date(),
+  tzOf: (employeeId: string) => string = () => COMPANY_TIMEZONE
+) {
+  type Piece = { employeeId: string; shiftId: string; ymd: string; start: number; end: number; minutes: number; open: boolean };
   const pieces: Piece[] = [];
 
   for (const s of shifts) {
@@ -70,13 +79,14 @@ export function computeHours(shifts: ShiftLike[], loadFrom: string, loadTo: stri
     const liveBreak = s.breakStartedAt ? Math.max(0, (now.getTime() - s.breakStartedAt.getTime()) / 60000) : 0;
     const spanMin = (end - start) / 60000;
     const workFactor = Math.max(0, spanMin - s.breakMinutes - liveBreak) / spanMin;
+    const tz = tzOf(s.employeeId);
 
     // Walk day by day. Start one day early: the shift may begin before loadFrom's midnight.
     let ymd = addDays(loadFrom, -1);
-    while (dayStart(addDays(ymd, 1)).getTime() <= start) ymd = addDays(ymd, 1);
+    while (dayStart(addDays(ymd, 1), tz).getTime() <= start) ymd = addDays(ymd, 1);
     let cursor = start;
     while (cursor < end) {
-      const nextMidnight = dayStart(addDays(ymd, 1)).getTime();
+      const nextMidnight = dayStart(addDays(ymd, 1), tz).getTime();
       const pieceEnd = Math.min(end, nextMidnight);
       if (ymd >= loadFrom && ymd <= loadTo) {
         pieces.push({
@@ -84,7 +94,9 @@ export function computeHours(shifts: ShiftLike[], loadFrom: string, loadTo: stri
           shiftId: s.id,
           ymd,
           start: cursor,
-          minutes: ((pieceEnd - cursor) / 60000) * workFactor
+          end: pieceEnd,
+          minutes: ((pieceEnd - cursor) / 60000) * workFactor,
+          open: !s.clockOut && pieceEnd === end
         });
       }
       cursor = pieceEnd;
@@ -97,7 +109,7 @@ export function computeHours(shifts: ShiftLike[], loadFrom: string, loadTo: stri
   const weekUsed = new Map<string, number>(); // `${employeeId}|${weekStart}` -> regular minutes used
   for (const p of pieces) {
     let e = byEmployee.get(p.employeeId);
-    if (!e) byEmployee.set(p.employeeId, (e = { days: new Map(), shiftIds: new Map() }));
+    if (!e) byEmployee.set(p.employeeId, (e = { days: new Map(), shiftIds: new Map(), pieces: [] }));
     const key = `${p.employeeId}|${weekStart(p.ymd)}`;
     const used = weekUsed.get(key) ?? 0;
     const regular = Math.min(p.minutes, Math.max(0, OT_WEEKLY_MINUTES - used));
@@ -106,6 +118,15 @@ export function computeHours(shifts: ShiftLike[], loadFrom: string, loadTo: stri
     d.minutes += p.minutes;
     d.otMinutes += p.minutes - regular;
     e.days.set(p.ymd, d);
+    e.pieces.push({
+      shiftId: p.shiftId,
+      ymd: p.ymd,
+      start: new Date(p.start),
+      end: new Date(p.end),
+      minutes: p.minutes,
+      otMinutes: p.minutes - regular,
+      open: p.open
+    });
     const ids = e.shiftIds.get(p.ymd) ?? [];
     if (!ids.includes(p.shiftId)) ids.push(p.shiftId);
     e.shiftIds.set(p.ymd, ids);
