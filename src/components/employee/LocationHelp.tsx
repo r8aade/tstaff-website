@@ -61,7 +61,7 @@ function steps(device: Device, browser: Browser): string[] {
       ];
     case "windows":
       return [
-        "Click Start → Settings → Privacy & security → Location. Turn on Location services and Let apps access your location.",
+        "Click Start → Settings → Privacy & security → Location. Turn ON all three: Location services, Let apps access your location, and Let desktop apps access your location (Chrome needs this last one).",
         `In ${b}, click the icon to the left of the web address → Permissions or Site settings → set Location to Allow.`,
         "Turn on Wi-Fi, even if you use a cable. Computers find their location from nearby Wi-Fi.",
         "Come back here and click Clock In again."
