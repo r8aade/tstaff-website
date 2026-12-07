@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { COMPANY_TIMEZONE, fmtDuration, fmtTime, workedMinutes } from "@/lib/time";
-import AutoRefresh from "@/components/admin/AutoRefresh";
+import RefreshButton from "@/components/admin/RefreshButton";
 
-/** "Working right now" panel: everyone with an open punch. Refreshes itself every minute. */
+/** "Working right now" panel: everyone with an open punch, as of page load. Refresh button re-checks. */
 export default async function WorkingNow() {
   const open = await prisma.timeEntry.findMany({
     where: { status: "OPEN", employee: { archivedAt: null } },
@@ -14,13 +14,15 @@ export default async function WorkingNow() {
 
   return (
     <section className="rounded-lg border border-ink-900/10 bg-white p-5">
-      <AutoRefresh seconds={60} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold text-ink-900">
           <span className={`mr-2 inline-block h-2 w-2 rounded-full align-middle ${open.length ? "bg-green-500" : "bg-ink-900/20"}`} />
           Working right now ({open.length})
         </h2>
-        <span className="text-xs text-ink-700">Updates every minute · as of {fmtTime(now, COMPANY_TIMEZONE)}</span>
+        <span className="flex items-center gap-3 text-xs text-ink-700">
+          As of {fmtTime(now, COMPANY_TIMEZONE)}
+          <RefreshButton />
+        </span>
       </div>
       {open.length === 0 ? (
         <p className="mt-2 text-sm text-ink-700">Nobody is clocked in.</p>
