@@ -39,6 +39,7 @@ export async function clockIn(assignmentId: string, geo?: unknown): Promise<Acti
     if (!assignment) throw new Error("That client is not on your active list.");
 
     const g = cleanGeo(geo);
+    if (g.lat === null) throw new Error("Location is required. Turn on location and try again.");
     await prisma.timeEntry.create({
       data: {
         employeeId: employee.id,
@@ -87,6 +88,7 @@ export async function clockOut(notes: string, geo?: unknown): Promise<ActionResu
       ? Math.round((now.getTime() - entry.breakStartedAt.getTime()) / 60000)
       : 0;
     const g = cleanGeo(geo);
+    if (g.lat === null) throw new Error("Location is required. Turn on location and try again.");
 
     await prisma.timeEntry.update({
       where: { id: entry.id },

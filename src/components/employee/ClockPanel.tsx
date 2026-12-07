@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { clockIn, clockOut, endBreak, startBreak, type ActionResult } from "@/app/app/actions";
 import { fmtDuration, fmtTime, tzAbbr, tzLabel } from "@/lib/time";
-import { readLocation, type GeoReading } from "@/lib/geo";
+import { readLocation, type GeoIssue, type GeoReading } from "@/lib/geo";
+import LocationHelp from "@/components/employee/LocationHelp";
 
 type Shift = { start: string; end: string } | null;
 type Assignment = { id: string; clientName: string; clientTz: string; shift: Shift };
@@ -94,22 +95,20 @@ export default function ClockPanel({
   const [notes, setNotes] = useState("");
   const [confirmOut, setConfirmOut] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [geoNote, setGeoNote] = useState<string | null>(null);
+  const [geoProblem, setGeoProblem] = useState<{ issue: GeoIssue; retry: () => void } | null>(null);
 
-  /** Get the phone's location first, then run the clock action with it. */
+  /** Location is required: get it first, and only run the clock action once we have it.
+   *  If the device can't share it, show device-specific steps and a Try again button. */
   function actWithLocation(fn: (geo: GeoReading) => Promise<ActionResult>, after?: () => void) {
     setError(null);
-    setGeoNote(null);
     setLocating(true);
     readLocation().then((geo) => {
       setLocating(false);
       if (!geo.ok) {
-        setGeoNote(
-          geo.issue === "denied"
-            ? "Location is blocked for this app, so Talnt will see this punch without a location. Turn on location for your browser in your phone settings."
-            : "Your punch was saved, but your phone could not find your location. Turn on Location in your phone's settings (on Android, also turn on Google Location Accuracy), then next time tap Allow if your browser asks."
-        );
+        setGeoProblem({ issue: geo.issue, retry: () => actWithLocation(fn, after) });
+        return;
       }
+      setGeoProblem(null);
       act(() => fn(geo), after);
     });
   }
@@ -285,9 +284,9 @@ export default function ClockPanel({
       )}
 
       {error && <p className="mt-3 text-center text-sm text-red-600">{error}</p>}
-      {geoNote && !error && <p className="mt-3 rounded-xl bg-brand-50 p-3 text-sm text-ink-900">{geoNote}</p>}
+      {geoProblem && <LocationHelp issue={geoProblem.issue} onRetry={geoProblem.retry} busy={busy} />}
       <p className="mt-4 text-center text-xs text-ink-700">
-        Your location is recorded only when you clock in and clock out. It is never tracked in between.
+        Location is required to clock in and out. It is recorded only at those two moments, never in between.
       </p>
     </section>
   );
