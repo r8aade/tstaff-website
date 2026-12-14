@@ -81,6 +81,7 @@ export const comparisonPosts: ResourcePost[] = [
           ["Magic", "$9–13.50", "$1,440–2,160 per 4 weeks", "Weekly plan"],
           ["Stealth Agents", "~$10", "~$1,600 / month", "Flat monthly"],
           ["Remote Leverage", "$6–15 + placement fee", "$960–2,400 + fee", "Direct hire"],
+          ["Filta", "est. $6–23", "est. $1,040–3,900 / month", "Salary + $449 monthly fee + benefits"],
           ["MyOutDesk", "—", "from $1,988 / month", "Managed monthly"]
         ],
         note: priceNote()
@@ -265,6 +266,81 @@ export const comparisonPosts: ResourcePost[] = [
     ]
   },
   {
+    slug: "talnt-staffing-vs-filta",
+    title: "Talnt Staffing vs Filta: One Hourly Rate vs Salary Plus Fees",
+    seoTitle: "Filta Alternative: No Monthly Management Fee",
+    description:
+      "Filta charges the worker's salary plus a $449 monthly fee per hire. Talnt Staffing charges one hourly rate from $10/hr with no monthly or setup fee. See how they compare.",
+    category: "Comparisons",
+    publishedAt: "2026-12-13",
+    readMinutes: 4,
+    body: [
+      {
+        type: "p",
+        text: "Filta and Talnt Staffing both help businesses hire full-time staff in the Philippines. The biggest difference is how you pay. Filta passes through the worker's salary and adds fees and benefits on top. Talnt Staffing charges one hourly rate."
+      },
+      { type: "h2", text: "At a glance" },
+      {
+        type: "table",
+        head: ["", "Talnt Staffing", "Filta"],
+        rows: [
+          ["How you pay", "One hourly rate, $10–25 by role", "Salary + management fee + benefits"],
+          ["Monthly fee", "None", "$449 per hire"],
+          ["Setup fee", "None", "$299–499, one time"],
+          ["Added on top", "Nothing", "13th-month pay (8.33%), government benefits (~$107/month), health insurance (~$120/month)"],
+          ["Roles", "Back office, admin, customer service, bookkeeping, marketing, design, light technical, print estimator", "Marketing, creative and design, development, project management, admin and customer support"],
+          ["Staff based in", "Philippines, India", "Philippines, Colombia"]
+        ],
+        note: "Filta details are from its 2026 Salary Guide, checked December 2026. Prices change, so confirm with Filta."
+      },
+      { type: "h2", text: "What a Filta hire costs with fees included" },
+      {
+        type: "p",
+        text: "Filta publishes its salary ranges and its fees, so you can work out the full monthly cost. Here are four Philippines roles."
+      },
+      {
+        type: "table",
+        head: ["Role", "Worker's salary / month", "Estimated total / month", "Estimated total / hour"],
+        rows: [
+          ["Administration assistant", "$333–917", "$1,037–1,669", "$6.00–9.65"],
+          ["Customer support specialist", "$333–1,167", "$1,037–1,940", "$6.00–11.20"],
+          ["Graphic designer", "$417–1,833", "$1,127–2,662", "$6.50–15.35"],
+          ["Executive assistant", "$583–2,250", "$1,308–3,113", "$7.55–17.95"]
+        ],
+        note: "Our estimate, using the salaries and fees in Filta's 2026 Salary Guide at 60 pesos to the dollar and 173 hours a month. Setup fee not included. Ask Filta for an exact quote."
+      },
+      {
+        type: "p",
+        text: "At the low end of those ranges, Filta can cost less per hour than we do. The flat $449 fee matters most on lower-paid roles: for an entry-level admin hire, it's more than the worker's own salary."
+      },
+      { type: "h2", text: "Where Filta is a good fit" },
+      {
+        type: "ul",
+        items: [
+          "You want staff in Colombia who work US hours.",
+          "You're hiring software developers or senior marketing and creative people.",
+          "You want to see the worker's salary and the agency's fee as separate lines."
+        ]
+      },
+      { type: "h2", text: "Where Talnt Staffing is a better fit" },
+      {
+        type: "ul",
+        items: [
+          "You want one number. No management fee, setup fee or benefits to add up.",
+          "You want to pay for hours worked, with no long-term contract.",
+          "You need back-office help. We staff bookkeepers, data entry, order processing and print estimators, which aren't in Filta's salary guide."
+        ]
+      },
+      {
+        type: "links",
+        items: [
+          { href: "/compare", label: "See every company compared" },
+          { href: "/pricing", label: "Talnt Staffing pricing" }
+        ]
+      }
+    ]
+  },
+  {
     slug: "dedicated-designer-vs-design-pickle",
     title: "A Dedicated Designer vs Design Pickle and Other Design Subscriptions",
     seoTitle: "Design Pickle Alternative: A Dedicated Designer From $10/hr",
@@ -381,7 +457,7 @@ export const compareHub: { title: string; seoTitle: string; description: string;
   title: "Virtual Assistant Companies Compared",
   seoTitle: "Best Virtual Assistant Companies Compared (2026)",
   description:
-    "Side-by-side pricing and services for Magic, Wing, Pineapple, Stealth Agents, Remote Leverage, Office Beacon, MyOutDesk, BELAY, design subscriptions and Talnt Staffing.",
+    "Side-by-side pricing and services for Magic, Wing, Pineapple, Stealth Agents, Remote Leverage, Office Beacon, Filta, MyOutDesk, BELAY, design subscriptions and Talnt Staffing.",
   body: [
     {
       type: "p",
@@ -398,6 +474,7 @@ export const compareHub: { title: string; seoTitle: string; description: string;
         ["Magic", "$9–13.50", "$1,440–2,160 per 4 weeks", "Weekly plan", "General VA + 24/7 tasks"],
         ["Stealth Agents", "~$10", "~$1,600 / month", "Monthly", "Many niche VA types"],
         ["Remote Leverage", "$6–15 + fee", "$960–2,400 + fee", "None", "Hiring directly, Latin America"],
+        ["Filta", "est. $6–23", "est. $1,040–3,900 / month, incl. $449 fee", "Monthly fee per hire", "Marketing, creative, developers"],
         ["MyOutDesk", "—", "from $1,988 / month", "Monthly", "Real estate"],
         ["Office Beacon", "Quote", "est. $2,000–3,000 / month", "Monthly", "Large teams, developers"],
         ["BELAY", "est. $40+", "est. $1,600+ for ~40 hrs / month", "Monthly", "US-based assistants"]
@@ -426,6 +503,7 @@ export const compareHub: { title: string; seoTitle: string; description: string;
         { href: "/resources/talnt-staffing-vs-magic", label: "Talnt Staffing vs Magic" },
         { href: "/resources/talnt-staffing-vs-remote-leverage", label: "Talnt Staffing vs Remote Leverage" },
         { href: "/resources/talnt-staffing-vs-office-beacon", label: "Talnt Staffing vs Office Beacon" },
+        { href: "/resources/talnt-staffing-vs-filta", label: "Talnt Staffing vs Filta" },
         { href: "/resources/dedicated-designer-vs-design-pickle", label: "Dedicated designer vs Design Pickle" },
         { href: "/resources/print-shop-estimator-outsourcing", label: "Remote print shop estimators" }
       ]
