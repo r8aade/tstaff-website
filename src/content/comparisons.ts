@@ -89,7 +89,7 @@ export const comparisonPosts: ResourcePost[] = [
       { type: "h2", text: "Why we're not the cheapest" },
       {
         type: "p",
-        text: "We're not the lowest rate on this list, and we don't try to be. You get a named role trained for the job, like a bookkeeper or a print estimator, not a general assistant you have to train from scratch. We also manage the hire, so you don't deal with payroll, contracts or replacements."
+        text: "We're not the lowest rate on this list, and we don't try to be. You get someone hired for a specific role, like a bookkeeper or a print estimator, not a general assistant. We also manage the hire, so you don't deal with payroll, contracts or replacements."
       },
       {
         type: "links",
@@ -141,7 +141,7 @@ export const comparisonPosts: ResourcePost[] = [
       {
         type: "ul",
         items: [
-          "You need a specific role, not \"an assistant.\" We staff bookkeepers, customer service reps, designers, CRM admins and print estimators, each trained for that job.",
+          "You need a specific role, not \"an assistant.\" We hire bookkeepers, customer service reps, designers, CRM admins and print estimators, each for that specific job.",
           "You want to pay for hours worked, not a plan. No weekly plan to pick and no unused hours.",
           "If you're comparing on price, compare yearly totals. Magic bills every 4 weeks, which is 13 bills a year."
         ]
@@ -253,7 +253,7 @@ export const comparisonPosts: ResourcePost[] = [
         items: [
           "You want to know the price before the sales call. Our rate range is on the site.",
           "You don't want to pay a month upfront. You pay for hours worked.",
-          "You're a print shop that needs estimating. We staff print estimators trained on ASI ESP, SAGE and commonsku, not just order entry."
+          "You're a print shop that needs estimating. We hire print estimators with ASI ESP, SAGE or commonsku experience, not just order entry staff."
         ]
       },
       {
@@ -399,9 +399,9 @@ export const comparisonPosts: ResourcePost[] = [
   {
     slug: "print-shop-estimator-outsourcing",
     title: "A Remote Estimator for Your Print or Promo Shop",
-    seoTitle: "Outsourced Print Shop Estimator | ASI, SAGE, commonsku Trained",
+    seoTitle: "Outsourced Print Shop Estimator | ASI, SAGE, commonsku",
     description:
-      "Hire a full-time remote print estimator trained on ASI ESP, PPAI SAGE and commonsku. Faster quotes for your print or promo shop, from $10/hr.",
+      "Hire a full-time remote print estimator with ASI ESP, PPAI SAGE or commonsku experience. Faster quotes for your print or promo shop, from $10/hr.",
     category: "Industry Guides",
     publishedAt: "2026-11-21",
     readMinutes: 3,
