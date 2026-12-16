@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import { getAttribution, trackLead } from "@/lib/attribution";
 import Turnstile, { TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/components/Turnstile";
 import {
   CATEGORIES,
@@ -348,11 +349,13 @@ export default function ClientOnboardingForm() {
           heardFrom,
           hpCheck: company,
           turnstileToken: captcha,
-          formLoadedAt: loadedAt.current
+          formLoadedAt: loadedAt.current,
+          source: getAttribution()
         })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      trackLead();
       setStatus("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {

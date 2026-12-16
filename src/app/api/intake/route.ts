@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { upsertHubspotContact } from "@/lib/hubspot";
+import { upsertHubspotContact, hubspotContactUrl, type HubspotUpsertResult } from "@/lib/hubspot";
 import { sendIntakeNotification } from "@/lib/email";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { cleanLeadSource, describeLeadSource } from "@/lib/leadSource";
 import {
   ROLE_BY_ID,
   LEVELS,
@@ -110,6 +111,8 @@ export async function POST(req: Request) {
     .join("\n");
 
   const startDate = START_OPTIONS.includes(str(body.startDate) as (typeof START_OPTIONS)[number]) ? str(body.startDate) : null;
+  const source = cleanLeadSource(body.source);
+  const sourceLine = describeLeadSource(source);
   const intake = await prisma.clientIntake.create({
     data: {
       companyName,
@@ -123,7 +126,8 @@ export async function POST(req: Request) {
       roles,
       setup,
       notes: str(body.notes, 3000) || null,
-      heardFrom: str(body.heardFrom, 200) || null
+      heardFrom: str(body.heardFrom, 200) || null,
+      source: source ?? undefined
     }
   });
 
@@ -133,8 +137,9 @@ export async function POST(req: Request) {
     .join("\n");
 
   const [firstName, ...rest] = contactName.split(/\s+/);
+  let hubspot: HubspotUpsertResult;
   try {
-    await upsertHubspotContact({
+    hubspot = await upsertHubspotContact({
       email,
       firstname: firstName,
       lastname: rest.join(" "),
@@ -143,16 +148,51 @@ export async function POST(req: Request) {
       hours_per_week: roles.map((r) => `${r.hoursPerWeek}`).join(", "),
       preferred_timezone: timezone,
       resources_needed: String(headcount),
-      requirements: `Onboarding form (${companyName})\n${summary}\n\nSetup:\n${setupText}`.slice(0, 5000)
+      requirements: [
+        `Onboarding form (${companyName})`,
+        sourceLine,
+        summary,
+        body.notes ? `Notes: ${str(body.notes, 3000)}` : "",
+        body.heardFrom ? `Heard about us: ${str(body.heardFrom, 200)}` : "",
+        `Setup:\n${setupText}`
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 5000)
     });
   } catch (err) {
     console.error("HubSpot sync failed for intake:", err);
   }
 
+  // The alert email is the only thing that tells the team a form came in, so record
+  // whether it went out: failures show on the admin page instead of vanishing.
+  const notes = str(body.notes, 3000) || null;
   try {
-    await sendIntakeNotification({ id: intake.id, companyName, contactName, email, phone, industry, timezone, startDate, summary: `${summary}\n\nSetup:\n${setupText}` });
+    await sendIntakeNotification({
+      id: intake.id,
+      companyName,
+      contactName,
+      email,
+      phone,
+      website: intake.website,
+      industry,
+      timezone,
+      startDate,
+      roles,
+      setup: setupLines(setup),
+      notes,
+      heardFrom: intake.heardFrom,
+      sourceLine,
+      hubspotUrl: hubspot ? hubspotContactUrl(hubspot.id) : undefined,
+      returning: hubspot ? !hubspot.isNew : undefined
+    });
+    await prisma.clientIntake.update({ where: { id: intake.id }, data: { notifiedAt: new Date(), notifyError: null } });
   } catch (err) {
     console.error("Intake notification email failed:", err);
+    const reason = (err instanceof Error ? err.message : String(err)).slice(0, 1000);
+    await prisma.clientIntake
+      .update({ where: { id: intake.id }, data: { notifyError: reason } })
+      .catch((e) => console.error("Could not save notifyError:", e));
   }
 
   return NextResponse.json({ ok: true });

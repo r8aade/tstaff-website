@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { upsertHubspotContact } from "@/lib/hubspot";
+import { upsertHubspotContact, hubspotContactUrl, type HubspotUpsertResult } from "@/lib/hubspot";
 import { sendLeadNotification } from "@/lib/email";
+import { cleanLeadSource, describeLeadSource } from "@/lib/leadSource";
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -15,7 +16,8 @@ export async function POST(req: Request) {
     resourcesNeeded,
     requirements,
     hpCheck,
-    formLoadedAt
+    formLoadedAt,
+    source: rawSource
   } = body as {
     name?: string;
     phone?: string;
@@ -27,6 +29,7 @@ export async function POST(req: Request) {
     requirements?: string;
     hpCheck?: string;
     formLoadedAt?: number;
+    source?: unknown;
   };
 
   // Honeypot field: real users never see or fill this. Bots that blindly fill every
@@ -48,14 +51,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "All fields are required." }, { status: 400 });
   }
 
+  const source = cleanLeadSource(rawSource);
+  const sourceLine = describeLeadSource(source);
+
   await prisma.lead.create({
-    data: { name, phone, businessType, hoursPerWeek, timezone, email, resourcesNeeded, requirements }
+    data: { name, phone, businessType, hoursPerWeek, timezone, email, resourcesNeeded, requirements, source: source ?? undefined }
   });
 
   const [firstName, ...lastNameParts] = name.trim().split(/\s+/);
 
+  let hubspot: HubspotUpsertResult;
   try {
-    await upsertHubspotContact({
+    hubspot = await upsertHubspotContact({
       email,
       firstname: firstName,
       lastname: lastNameParts.join(" "),
@@ -64,14 +71,26 @@ export async function POST(req: Request) {
       hours_per_week: hoursPerWeek,
       preferred_timezone: timezone,
       resources_needed: resourcesNeeded,
-      requirements
+      requirements: [requirements, sourceLine].filter(Boolean).join("\n\n")
     });
   } catch (err) {
     console.error("HubSpot sync failed for lead:", err);
   }
 
   try {
-    await sendLeadNotification({ name, phone, email, businessType, hoursPerWeek, timezone, resourcesNeeded, requirements });
+    await sendLeadNotification({
+      name,
+      phone,
+      email,
+      businessType,
+      hoursPerWeek,
+      timezone,
+      resourcesNeeded,
+      notes: requirements,
+      sourceLine,
+      hubspotUrl: hubspot ? hubspotContactUrl(hubspot.id) : undefined,
+      returning: hubspot ? !hubspot.isNew : undefined
+    });
   } catch (err) {
     console.error("Lead notification email failed:", err);
   }

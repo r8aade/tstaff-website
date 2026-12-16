@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Black, Inter } from "next/font/google";
 import Providers from "@/components/Providers";
 import JsonLd from "@/components/JsonLd";
+import AdTracking from "@/components/AdTracking";
 import "./globals.css";
 
 const archivoBlack = Archivo_Black({
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <JsonLd data={orgSchema} />
         <Providers>{children}</Providers>
+        <AdTracking />
       </body>
     </html>
   );

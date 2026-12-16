@@ -29,6 +29,12 @@ export default async function IntakeDetail({ params }: { params: { id: string } 
         <h1 className="text-2xl font-bold text-ink-900">{i.companyName}</h1>
         <p className="mt-1 text-sm text-ink-700">Sent {fmtDateTime(i.createdAt, COMPANY_TIMEZONE)} Talnt time</p>
       </div>
+      {i.notifyError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <b>The alert email to hire@ did not go out.</b> Follow up on this form by hand.
+          <div className="mt-1 break-words font-mono text-xs">{i.notifyError}</div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">

@@ -12,9 +12,11 @@ type LeadProperties = {
   requirements?: string;
 };
 
-export async function upsertHubspotContact(properties: LeadProperties) {
+export type HubspotUpsertResult = { id: string; isNew: boolean } | undefined;
+
+export async function upsertHubspotContact(properties: LeadProperties): Promise<HubspotUpsertResult> {
   const token = process.env.HUBSPOT_PRIVATE_APP_TOKEN;
-  if (!token) return;
+  if (!token) return undefined;
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -54,4 +56,14 @@ export async function upsertHubspotContact(properties: LeadProperties) {
   if (!upsertRes.ok) {
     throw new Error(`HubSpot contact upsert failed: ${upsertRes.status} ${await upsertRes.text()}`);
   }
+
+  const saved = await upsertRes.json().catch(() => null);
+  const id = (saved?.id as string | undefined) ?? existingId;
+  return id ? { id, isNew: !existingId } : undefined;
+}
+
+/** Link to a contact record in the HubSpot app. */
+export function hubspotContactUrl(id: string) {
+  const portal = process.env.HUBSPOT_PORTAL_ID ?? "247330748";
+  return `https://app.hubspot.com/contacts/${portal}/record/0-1/${id}`;
 }

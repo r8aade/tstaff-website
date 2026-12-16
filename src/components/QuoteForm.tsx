@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { getAttribution, trackLead } from "@/lib/attribution";
 
 const businessTypes = [
   "Print & Sign Shops",
@@ -50,10 +51,12 @@ export default function QuoteForm() {
           resourcesNeeded,
           requirements,
           hpCheck: company,
-          formLoadedAt: formLoadedAt.current
+          formLoadedAt: formLoadedAt.current,
+          source: getAttribution()
         })
       });
       if (!res.ok) throw new Error("Request failed");
+      trackLead();
       setStatus("success");
     } catch {
       setStatus("error");
