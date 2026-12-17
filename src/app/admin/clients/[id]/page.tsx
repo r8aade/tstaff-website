@@ -3,18 +3,28 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getClientSummary, formatCents } from "@/lib/billing";
 import AddHoursForm from "@/components/AddHoursForm";
-import ClientTeam from "@/components/ClientTeam";
+import { TeamTable } from "@/components/DeploymentTable";
+import { AssignmentRoleForm } from "@/components/admin/forms";
+import { getDeployments } from "@/lib/deployments";
 import { fmtCalendarDate, tzLabel } from "@/lib/time";
 
 export default async function ClientDetailPage({ params }: { params: { id: string } }) {
   const client = await prisma.user.findUnique({ where: { id: params.id } });
   if (!client || client.role !== "CLIENT") notFound();
 
-  const { entries, payments, totalHours, balanceDueCents } = await getClientSummary(client.id);
+  const [{ entries, payments, totalHours, balanceDueCents }, [deployed], assignments] = await Promise.all([
+    getClientSummary(client.id),
+    getDeployments({ clientId: client.id, admin: true }),
+    prisma.assignment.findMany({
+      where: { clientId: client.id, active: true, employee: { archivedAt: null } },
+      include: { employee: { include: { user: true } } },
+      orderBy: { startDate: "asc" }
+    })
+  ]);
 
   return (
     <div>
-      <Link href="/admin" className="text-sm text-brand-600">
+      <Link href="/admin/clients" className="text-sm text-brand-600">
         &larr; Back to clients
       </Link>
       <div className="mt-2 flex items-center justify-between">
@@ -31,9 +41,29 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         </div>
       </div>
 
-      <ClientTeam clientId={client.id} timezone={client.timezone} />
+      <section className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold text-ink-900">People deployed</h2>
+        {deployed && <TeamTable client={deployed} admin />}
+      </section>
+
+      {assignments.length > 0 && (
+        <section className="mt-6 rounded-lg border border-ink-900/10 bg-white p-6">
+          <h2 className="font-semibold text-ink-900">Roles and functions</h2>
+          <p className="text-xs text-ink-700">What each person does for {client.companyName || client.name}. The client sees this on their dashboard.</p>
+          <ul className="mt-3 divide-y divide-ink-900/10">
+            {assignments.map((a) => (
+              <li key={a.id} className="py-2.5 text-sm">
+                <Link href={`/admin/employees/${a.employeeId}`} className="font-medium text-ink-900 hover:text-brand-600">
+                  {a.employee.user.name}
+                </Link>
+                <AssignmentRoleForm id={a.id} role={a.role ?? ""} functions={a.functions ?? ""} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p className="mt-2 text-xs text-ink-700">
-        Assign employees from their page under <Link href="/admin/employees" className="text-brand-600">Employees</Link>.
+        Assign people from their page under <Link href="/admin/employees" className="text-brand-600">Staff</Link>.
       </p>
 
       <div className="mt-8 rounded-lg border border-ink-900/10 bg-white p-6">

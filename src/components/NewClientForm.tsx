@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { TIMEZONE_OPTIONS } from "@/lib/time";
 
-export default function NewClientForm() {
+export default function NewClientForm({ initial }: { initial?: { name?: string; email?: string; company?: string } }) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [companyName, setCompanyName] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [companyName, setCompanyName] = useState(initial?.company ?? "");
   const [password, setPassword] = useState("");
   const [hourlyRate, setHourlyRate] = useState("12");
   const [timezone, setTimezone] = useState("America/Chicago");

@@ -23,7 +23,10 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink-900">Employees</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-ink-900">Staff</h1>
+          <p className="mt-1 text-sm text-ink-700">Everyone on the Talnt team, where they&apos;re deployed, onboarding and pay.</p>
+        </div>
         <Link href="/admin/employees/new" className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           + New Employee
         </Link>
@@ -88,7 +91,17 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
                     ) : e.assignments.length === 0 ? (
                       <span className="text-amber-700">Not assigned</span>
                     ) : (
-                      e.assignments.map((a) => a.client.companyName || a.client.name).join(", ")
+                      e.assignments.map((a) => (
+                        <span key={a.id} className="block">
+                          <Link
+                            href={a.client.isInternal ? "/admin/overhead" : `/admin/clients/${a.clientId}`}
+                            className="font-medium text-ink-900 hover:text-brand-600"
+                          >
+                            {a.client.companyName || a.client.name}
+                          </Link>
+                          {a.role && <span className="text-xs text-ink-700"> · {a.role}</span>}
+                        </span>
+                      ))
                     )}
                   </td>
                   <td className="px-4 py-3">

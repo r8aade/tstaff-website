@@ -2,8 +2,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getClientSummary, formatCents } from "@/lib/billing";
 import PayButtons from "@/components/PayButtons";
-import ClientTeam from "@/components/ClientTeam";
-import { prisma } from "@/lib/prisma";
+import { TeamTable } from "@/components/DeploymentTable";
+import { getDeployments } from "@/lib/deployments";
 import { fmtCalendarDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -12,16 +12,25 @@ export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
 
-  const [{ entries, payments, totalHours, balanceDueCents }, me] = await Promise.all([
+  const [{ entries, payments, totalHours, balanceDueCents }, [team]] = await Promise.all([
     getClientSummary(userId),
-    prisma.user.findUnique({ where: { id: userId } })
+    getDeployments({ clientId: userId, admin: false })
   ]);
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-ink-900">Your Account</h1>
+      <h1 className="text-2xl font-bold text-ink-900">Your Team</h1>
+      <p className="mt-1 text-sm text-ink-700">Everyone Talnt has deployed for you: their role, what they do, and their hours.</p>
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-3">
+      {team && (
+        <div className="mt-6">
+          <TeamTable client={team} />
+        </div>
+      )}
+
+      <h2 className="mt-12 text-lg font-semibold text-ink-900">Billing</h2>
+
+      <div className="mt-4 grid gap-6 sm:grid-cols-3">
         <div className="rounded-lg border border-ink-900/10 bg-white p-6">
           <p className="text-sm text-ink-700">Total Hours Logged</p>
           <p className="mt-1 text-2xl font-bold text-ink-900">{totalHours.toFixed(2)}</p>
@@ -36,7 +45,6 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <ClientTeam clientId={userId} timezone={me?.timezone ?? "America/Chicago"} />
 
       <div className="mt-10">
         <h2 className="text-lg font-semibold text-ink-900">Hours</h2>

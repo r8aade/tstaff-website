@@ -22,12 +22,20 @@ export default async function IntakeDetail({ params }: { params: { id: string } 
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/intakes" className="text-sm text-brand-600">
-        ← All onboarding forms
+      <Link href="/admin/leads?type=forms" className="text-sm text-brand-600">
+        ← All leads
       </Link>
-      <div>
-        <h1 className="text-2xl font-bold text-ink-900">{i.companyName}</h1>
-        <p className="mt-1 text-sm text-ink-700">Sent {fmtDateTime(i.createdAt, COMPANY_TIMEZONE)} Talnt time</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-ink-900">{i.companyName}</h1>
+          <p className="mt-1 text-sm text-ink-700">Onboarding form · sent {fmtDateTime(i.createdAt, COMPANY_TIMEZONE)} Talnt time</p>
+        </div>
+        <Link
+          href={`/admin/clients/new?${new URLSearchParams({ name: i.contactName, email: i.email, company: i.companyName })}`}
+          className="rounded-md border border-ink-900/15 bg-white px-4 py-2 text-sm font-semibold text-ink-900 hover:bg-ink-900/5"
+        >
+          Make them a client →
+        </Link>
       </div>
       {i.notifyError && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">

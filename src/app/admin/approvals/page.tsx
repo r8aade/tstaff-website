@@ -242,7 +242,7 @@ export default async function ApprovalsPage() {
         })}
       </Section>
 
-      <Section title="New onboarding forms" count={intakes.length} href="/admin/intakes">
+      <Section title="New onboarding forms" count={intakes.length} href="/admin/leads?type=forms">
         {intakes.map((i) => (
           <Link key={i.id} href={`/admin/intakes/${i.id}`} className={`${card} block hover:border-brand-500`}>
             <span className="font-semibold text-ink-900">{i.companyName}</span>

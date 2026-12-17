@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/admin/approvals", label: "Approvals" },
-  { href: "/admin", label: "Clients & Leads" },
-  { href: "/admin/intakes", label: "Onboarding Forms" },
-  { href: "/admin/employees", label: "Employees" },
+  { href: "/admin/leads", label: "Leads" },
+  { href: "/admin/clients", label: "Clients" },
+  { href: "/admin/employees", label: "Staff" },
   { href: "/admin/timesheets", label: "Timesheets" },
   { href: "/admin/time-off", label: "Time Off" },
   { href: "/admin/overhead", label: "Overhead" },
@@ -15,12 +15,13 @@ const LINKS = [
   { href: "/admin/admins", label: "Admins" }
 ];
 
-export default function AdminNav({ counts }: { counts: { timesheets: number; timeOff: number; intakes: number; adjustments: number } }) {
+export default function AdminNav({ counts }: { counts: { timesheets: number; timeOff: number; intakes: number; adjustments: number; leads: number } }) {
   const path = usePathname();
   return (
     <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6">
       {LINKS.map((l) => {
-        const active = l.href === "/admin" ? path === "/admin" || path.startsWith("/admin/clients") : path.startsWith(l.href);
+        const active =
+          l.href === "/admin/leads" ? path.startsWith("/admin/leads") || path.startsWith("/admin/intakes") : path.startsWith(l.href);
         const badge =
           l.href === "/admin/approvals"
             ? counts.timesheets + counts.timeOff + counts.intakes + counts.adjustments
@@ -28,8 +29,8 @@ export default function AdminNav({ counts }: { counts: { timesheets: number; tim
             ? counts.timesheets
             : l.href === "/admin/time-off"
               ? counts.timeOff
-              : l.href === "/admin/intakes"
-                ? counts.intakes
+              : l.href === "/admin/leads"
+                ? counts.intakes + counts.leads
                 : 0;
         return (
           <Link

@@ -51,22 +51,22 @@ enum PaymentStatus {
 }
 
 model User {
-  id               String   @id @default(cuid())
-  email            String   @unique
+  id               String    @id @default(cuid())
+  email            String    @unique
   passwordHash     String
   name             String
   companyName      String?
-  role             Role     @default(CLIENT)
-  hourlyRateCents  Int      @default(1200)
-  stripeCustomerId String?  @unique
+  role             Role      @default(CLIENT)
+  hourlyRateCents  Int       @default(1200)
+  stripeCustomerId String?   @unique
   // IANA timezone this user sees times in (clients: their own; admins: company time)
-  timezone         String   @default("America/Chicago")
+  timezone         String    @default("America/Chicago")
   // true only for the built-in "Talnt Staffing (Overhead)" client: internal work, never billed, can't log in
-  isInternal       Boolean  @default(false)
+  isInternal       Boolean   @default(false)
   // Last time the welcome email (with a set-your-password link) was sent
   welcomeSentAt    DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   hoursEntries HoursEntry[]
   payments     Payment[]
@@ -122,6 +122,10 @@ model Assignment {
   employeeId    String
   clientId      String
   billRateCents Int
+  // What they do for this client. role = job title at this client ("Estimator");
+  // functions = the tasks they own, one per line ("Quotes in PrintSmith", "Inbox triage").
+  role          String?
+  functions     String?
   active        Boolean   @default(true)
   startDate     DateTime  @default(now())
   endDate       DateTime?
@@ -250,7 +254,7 @@ model HoursEntry {
 }
 
 model Lead {
-  id              String   @id @default(cuid())
+  id              String       @id @default(cuid())
   name            String?
   phone           String?
   businessType    String
@@ -260,7 +264,11 @@ model Lead {
   resourcesNeeded String?
   requirements    String?
   source          Json? // ad source: utm_*, fbclid, li_fat_id, landing_page, referrer
-  createdAt       DateTime @default(now())
+  status          IntakeStatus @default(NEW)
+  adminNote       String?
+  createdAt       DateTime     @default(now())
+
+  @@index([status, createdAt])
 }
 
 model Payment {

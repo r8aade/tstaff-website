@@ -201,10 +201,12 @@ export async function addAssignment(employeeId: string, clientId: string, billRa
     if (!client || client.role !== "CLIENT") throw new Error("Pick a client.");
     const existing = await prisma.assignment.findFirst({ where: { employeeId, clientId, active: true } });
     if (existing) throw new Error("Already assigned to this client.");
+    const emp = await prisma.employee.findUnique({ where: { id: employeeId }, select: { title: true } });
     const a = await prisma.assignment.create({
       data: {
         employeeId,
         clientId,
+        role: emp?.title || null,
         billRateCents: client.isInternal ? 0 : billRate ? cents(billRate) : client.hourlyRateCents
       }
     });
@@ -217,6 +219,22 @@ export async function setSchedule(id: string, days: number[], start: string, end
   return run(async () => {
     await admin();
     await prisma.assignment.update({ where: { id }, data: parseSchedule(days, start, end) });
+  });
+}
+
+/** Role at this client and the tasks they own (one per line). Shown to the client. */
+export async function setAssignmentRole(id: string, role: string, functions: string): Promise<ActionResult> {
+  return run(async () => {
+    await admin();
+    const lines = functions
+      .split("\n")
+      .map((l) => l.replace(/^[-*•\s]+/, "").trim().slice(0, 120))
+      .filter(Boolean)
+      .slice(0, 20);
+    await prisma.assignment.update({
+      where: { id },
+      data: { role: role.trim().slice(0, 80) || null, functions: lines.length ? lines.join("\n") : null }
+    });
   });
 }
 
@@ -582,6 +600,19 @@ export async function updateIntake(id: string, input: { status: string; adminNot
     const status = INTAKE_STATUSES.find((s) => s === input.status);
     if (!status) throw new Error("Pick a status.");
     await prisma.clientIntake.update({
+      where: { id },
+      data: { status, adminNote: input.adminNote.trim().slice(0, 3000) || null }
+    });
+  });
+}
+
+/** Quote requests from the contact form share the onboarding form's statuses. */
+export async function updateLead(id: string, input: { status: string; adminNote: string }): Promise<ActionResult> {
+  return run(async () => {
+    await admin();
+    const status = INTAKE_STATUSES.find((s) => s === input.status);
+    if (!status) throw new Error("Pick a status.");
+    await prisma.lead.update({
       where: { id },
       data: { status, adminNote: input.adminNote.trim().slice(0, 3000) || null }
     });

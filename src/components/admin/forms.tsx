@@ -25,6 +25,8 @@ import {
   updateAdminEmail,
   updateEmployee,
   updateIntake,
+  updateLead,
+  setAssignmentRole,
   type ActionResult
 } from "@/app/admin/actions";
 import { TIMEZONE_OPTIONS, COUNTRY_TIMEZONES } from "@/lib/time";
@@ -912,7 +914,17 @@ export function RestoreEmployeeButton({ id }: { id: string }) {
   );
 }
 
-export function IntakeStatusForm({ id, status, adminNote }: { id: string; status: string; adminNote: string }) {
+export function IntakeStatusForm({
+  id,
+  status,
+  adminNote,
+  kind = "intake"
+}: {
+  id: string;
+  status: string;
+  adminNote: string;
+  kind?: "intake" | "lead";
+}) {
   const { pending, error, go } = useAction();
   const [s, setS] = useState(status);
   const [note, setNote] = useState(adminNote);
@@ -922,7 +934,7 @@ export function IntakeStatusForm({ id, status, adminNote }: { id: string; status
       onSubmit={(e) => {
         e.preventDefault();
         setSaved(false);
-        go(() => updateIntake(id, { status: s, adminNote: note }), () => setSaved(true));
+        go(() => (kind === "lead" ? updateLead : updateIntake)(id, { status: s, adminNote: note }), () => setSaved(true));
       }}
       className="space-y-3"
     >
@@ -942,6 +954,61 @@ export function IntakeStatusForm({ id, status, adminNote }: { id: string; status
       <button disabled={pending} className={btnPrimary}>{pending ? "Saving..." : "Save"}</button>
       {saved && !error && <p className="text-sm text-green-700">Saved.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
+    </form>
+  );
+}
+
+/** Role at a client and the tasks they own. The client sees both on their dashboard. */
+export function AssignmentRoleForm({ id, role, functions }: { id: string; role: string; functions: string }) {
+  const { pending, error, go } = useAction();
+  const [open, setOpen] = useState(false);
+  const [r, setR] = useState(role);
+  const [f, setF] = useState(functions);
+  const list = functions.split("\n").filter(Boolean);
+  if (!open) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className="text-ink-700">
+          Role: <span className="font-medium text-ink-900">{role || "not set"}</span>
+          {list.length > 0 && <> · {list.length} {list.length === 1 ? "function" : "functions"}: {list.slice(0, 3).join(", ")}{list.length > 3 ? "…" : ""}</>}
+        </span>
+        {list.length === 0 && <span className="font-medium text-amber-700">No functions listed</span>}
+        <button type="button" onClick={() => setOpen(true)} className="font-medium text-brand-600">
+          Edit role
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(() => setAssignmentRole(id, r, f), () => setOpen(false));
+      }}
+      className="mt-2 space-y-3 rounded-md border border-ink-900/10 bg-paper p-3"
+    >
+      <Field label="Role at this client">
+        <input value={r} onChange={(e) => setR(e.target.value)} placeholder="Estimator" className={inputCls} />
+      </Field>
+      <Field label="Functions (one per line)">
+        <textarea
+          rows={4}
+          value={f}
+          onChange={(e) => setF(e.target.value)}
+          placeholder={"Quotes in PrintSmith\nInbox and order follow-up\nProof approvals"}
+          className={inputCls}
+        />
+      </Field>
+      <p className="text-xs text-ink-700">The client sees these on their dashboard.</p>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={pending} className={btnPrimary}>
+          {pending ? "Saving..." : "Save role"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className={btnGhost}>
+          Cancel
+        </button>
+      </div>
+      <Err error={error} />
     </form>
   );
 }

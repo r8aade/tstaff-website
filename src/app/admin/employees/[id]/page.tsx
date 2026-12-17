@@ -30,6 +30,7 @@ import {
   RollOffForm,
   EndAssignmentButton,
   ScheduleForm,
+  AssignmentRoleForm,
   ManualEntryForm,
   ResetPasswordForm,
   WelcomeEmailButton
@@ -130,6 +131,7 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
                     {a.client.isInternal ? " · internal, not billed" : ` · billed ${formatCents(a.billRateCents)}/hr`} · since{" "}
                     {fmtCalendarDate(a.startDate)}
                   </span>
+                  {!a.client.isInternal && <AssignmentRoleForm id={a.id} role={a.role ?? ""} functions={a.functions ?? ""} />}
                   {(() => {
                     const sched = scheduleOf(a, a.client.timezone);
                     return (
