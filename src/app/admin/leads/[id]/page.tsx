@@ -17,7 +17,7 @@ export default async function LeadDetail({ params }: { params: { id: string } })
   const l = await prisma.lead.findUnique({ where: { id: params.id } });
   if (!l) notFound();
   const src = (l.source ?? {}) as Record<string, string | undefined>;
-  const newClient = new URLSearchParams({ name: l.name ?? "", email: l.email });
+  const newClient = new URLSearchParams({ name: l.name ?? "", email: l.email, phone: l.phone ?? "", tz: l.timezone });
 
   return (
     <div className="space-y-6">

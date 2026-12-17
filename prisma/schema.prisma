@@ -56,6 +56,16 @@ model User {
   passwordHash     String
   name             String
   companyName      String?
+  // Clients only: company details and the main contact's direct phone (name/email above are the contact's)
+  companyAddress   String?
+  companyPhone     String?
+  contactPhone     String?
+  contactTitle     String?
+  // Clients only: true when the client's team works across more than one timezone
+  multiTimezone    Boolean   @default(false)
+  // Clients only: people at the client our staff will work with
+  // [{ name, title, email, phone, timezone, notes }]
+  clientTeam       Json?
   role             Role      @default(CLIENT)
   hourlyRateCents  Int       @default(1200)
   stripeCustomerId String?   @unique
@@ -83,6 +93,10 @@ model User {
   passwordTokens      PasswordToken[]
   // Set when role = CLIENT: agreements signed in the client portal
   clientSignatures    ClientSignature[]
+  // Set when role = CLIENT: files and notices the client gave us, and their days off
+  clientFiles         ClientFile[]       @relation("ClientFiles")
+  uploadedClientFiles ClientFile[]       @relation("ClientFileUploader")
+  clientDaysOff       ClientDayOff[]
 }
 
 model Employee {
@@ -430,4 +444,46 @@ model PasswordToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+enum ClientFileKind {
+  DOCUMENT
+  NOTICE
+  SCHEDULE
+}
+
+// Material a client gives us: documents (SOPs, guides), notices/announcements, schedules.
+// A notice can be text only (no file).
+model ClientFile {
+  id           String         @id @default(cuid())
+  clientId     String
+  kind         ClientFileKind @default(DOCUMENT)
+  title        String
+  note         String?
+  fileName     String?
+  mimeType     String?
+  size         Int?
+  data         Bytes?
+  uploadedById String
+  createdAt    DateTime       @default(now())
+
+  client     User @relation("ClientFiles", fields: [clientId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation("ClientFileUploader", fields: [uploadedById], references: [id])
+
+  @@index([clientId, createdAt])
+}
+
+// Days the client (or one person on their team) is off: company holidays and vacations.
+model ClientDayOff {
+  id        String   @id @default(cuid())
+  clientId  String
+  startDate String // YYYY-MM-DD in the client's timezone
+  endDate   String // YYYY-MM-DD, same as startDate for one day
+  label     String // "Thanksgiving", "Office closed", "Vacation"
+  person    String? // blank = whole company
+  createdAt DateTime @default(now())
+
+  client User @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, startDate])
 }

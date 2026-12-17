@@ -12,6 +12,7 @@ import { requireRole } from "@/lib/session";
 import { getOverheadClient } from "@/lib/overhead";
 import { ensureOnboarding, saveDocument } from "@/lib/onboarding";
 import { approveAndPost, findOverlap } from "@/lib/timeApproval";
+import { MAX_CLIENT_FILE_BYTES, clientFileType } from "@/lib/clientFiles";
 import {
   COMPANY_TIMEZONE,
   COUNTRY_TIMEZONES,
@@ -671,5 +672,95 @@ export async function sendWelcome(userId: string): Promise<ActionResult> {
   return run(async () => {
     await admin();
     await deliverWelcome(userId);
+  });
+}
+
+// ---------- Client files, notices and days off ----------
+
+async function clientOrThrow(clientId: string) {
+  const c = await prisma.user.findUnique({ where: { id: clientId } });
+  if (!c || c.role !== "CLIENT") throw new Error("Client not found.");
+  return c;
+}
+
+/** Upload a client document/schedule, or post a text-only notice (no file). */
+export async function addClientFile(formData: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const me = await admin();
+    const clientId = String(formData.get("clientId") ?? "");
+    await clientOrThrow(clientId);
+    const kindRaw = String(formData.get("kind") ?? "DOCUMENT");
+    const kind = (["DOCUMENT", "NOTICE", "SCHEDULE"] as const).find((k) => k === kindRaw) ?? "DOCUMENT";
+    const note = String(formData.get("note") ?? "").trim().slice(0, 5000) || null;
+    const file = formData.get("file");
+    const hasFile = file instanceof File && file.size > 0;
+    const title = String(formData.get("title") ?? "").trim().slice(0, 200) || (hasFile ? (file as File).name : "");
+    if (!title) throw new Error("Add a title.");
+    if (!hasFile && !note) throw new Error("Choose a file or write the notice.");
+
+    let fileData: { fileName: string; mimeType: string; size: number; data: Buffer } | null = null;
+    if (hasFile) {
+      const f = file as File;
+      const mimeType = clientFileType(f.name, f.type);
+      if (!mimeType) throw new Error("Upload a PDF, photo, Word, Excel, PowerPoint, CSV or text file.");
+      if (f.size > MAX_CLIENT_FILE_BYTES) throw new Error("That file is over 4 MB.");
+      fileData = {
+        fileName: (f.name || "file").replace(/[^\w.\- ()]/g, "_").slice(0, 120),
+        mimeType,
+        size: f.size,
+        data: Buffer.from(await f.arrayBuffer())
+      };
+    }
+    const row = await prisma.clientFile.create({
+      data: { clientId, kind, title, note, uploadedById: me.id, ...(fileData ?? {}) },
+      select: { id: true }
+    });
+    return row.id;
+  });
+}
+
+export async function deleteClientFile(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await admin();
+    await prisma.clientFile.delete({ where: { id } });
+  });
+}
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function addClientDayOff(input: {
+  clientId: string;
+  startDate: string;
+  endDate: string;
+  label: string;
+  person: string;
+}): Promise<ActionResult> {
+  return run(async () => {
+    await admin();
+    await clientOrThrow(input.clientId);
+    const start = input.startDate;
+    const end = input.endDate || start;
+    if (!YMD.test(start) || !YMD.test(end)) throw new Error("Pick the dates.");
+    if (end < start) throw new Error("The end date is before the start date.");
+    const label = input.label.trim().slice(0, 120);
+    if (!label) throw new Error("Say what it is, like Thanksgiving or Vacation.");
+    const row = await prisma.clientDayOff.create({
+      data: {
+        clientId: input.clientId,
+        startDate: start,
+        endDate: end,
+        label,
+        person: input.person.trim().slice(0, 120) || null
+      },
+      select: { id: true }
+    });
+    return row.id;
+  });
+}
+
+export async function deleteClientDayOff(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await admin();
+    await prisma.clientDayOff.delete({ where: { id } });
   });
 }

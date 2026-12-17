@@ -6,8 +6,11 @@ import AddHoursForm from "@/components/AddHoursForm";
 import { TeamTable } from "@/components/DeploymentTable";
 import { AssignmentRoleForm } from "@/components/admin/forms";
 import { getDeployments } from "@/lib/deployments";
-import { COMPANY_TIMEZONE, fmtCalendarDate, fmtDate, tzLabel } from "@/lib/time";
+import { COMPANY_TIMEZONE, fmtCalendarDate, fmtDate, tzLabel, ymdInTz } from "@/lib/time";
 import { getClientAgreementStatus } from "@/lib/clientAgreements";
+import NewClientForm from "@/components/NewClientForm";
+import { ClientDaysOff, ClientFiles } from "@/components/admin/ClientMaterials";
+import { parseClientTeam } from "@/lib/clientProfile";
 
 export default async function ClientDetailPage({ params }: { params: { id: string } }) {
   const client = await prisma.user.findUnique({ where: { id: params.id } });
@@ -23,6 +26,16 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
     }),
     getClientAgreementStatus(client.id)
   ]);
+  const [files, daysOff] = await Promise.all([
+    prisma.clientFile.findMany({
+      where: { clientId: client.id },
+      select: { id: true, kind: true, title: true, note: true, fileName: true, size: true, createdAt: true, uploadedBy: { select: { name: true } } },
+      orderBy: { createdAt: "desc" }
+    }),
+    prisma.clientDayOff.findMany({ where: { clientId: client.id }, orderBy: { startDate: "asc" } })
+  ]);
+  const team = parseClientTeam(client.clientTeam, client.timezone);
+  const today = ymdInTz(new Date(), client.timezone);
 
   return (
     <div>
@@ -42,6 +55,118 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           <p className="text-xl font-bold text-ink-900">{formatCents(balanceDueCents)}</p>
         </div>
       </div>
+
+      <section className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-ink-900/10 bg-white p-5 text-sm">
+          <h2 className="font-semibold text-ink-900">Company</h2>
+          <dl className="mt-2 space-y-1">
+            <div><dt className="inline text-ink-700">Name: </dt><dd className="inline">{client.companyName || "—"}</dd></div>
+            <div><dt className="inline text-ink-700">Address: </dt><dd className="inline whitespace-pre-line">{client.companyAddress || "—"}</dd></div>
+            <div>
+              <dt className="inline text-ink-700">Phone: </dt>
+              <dd className="inline">{client.companyPhone ? <a href={`tel:${client.companyPhone}`} className="text-brand-600">{client.companyPhone}</a> : "—"}</dd>
+            </div>
+            <div>
+              <dt className="inline text-ink-700">Timezones: </dt>
+              <dd className="inline">
+                {client.multiTimezone
+                  ? Array.from(new Set([client.timezone, ...team.map((m) => m.timezone)])).map(tzLabel).join(", ")
+                  : `${tzLabel(client.timezone)} only`}
+              </dd>
+            </div>
+          </dl>
+          <h2 className="mt-4 font-semibold text-ink-900">Main contact</h2>
+          <p className="mt-1">
+            {client.name}
+            {client.contactTitle ? `, ${client.contactTitle}` : ""}
+            <br />
+            <a href={`mailto:${client.email}`} className="text-brand-600">{client.email}</a>
+            {client.contactPhone && (
+              <>
+                {" · "}
+                <a href={`tel:${client.contactPhone}`} className="text-brand-600">{client.contactPhone}</a>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="rounded-lg border border-ink-900/10 bg-white p-5 text-sm">
+          <h2 className="font-semibold text-ink-900">Client team</h2>
+          <p className="text-xs text-ink-700">People our staff work with.</p>
+          {team.length === 0 ? (
+            <p className="mt-3 text-ink-700">No one added yet. Use Edit client details below.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-ink-900/10">
+              {team.map((m, i) => (
+                <li key={i} className="py-2">
+                  <span className="font-medium text-ink-900">{m.name || m.email}</span>
+                  {m.title && <span className="text-ink-700">, {m.title}</span>}
+                  {client.multiTimezone && <span className="text-ink-700"> · {tzLabel(m.timezone)}</span>}
+                  <br />
+                  {m.email && <a href={`mailto:${m.email}`} className="text-brand-600">{m.email}</a>}
+                  {m.email && m.phone && " · "}
+                  {m.phone && <a href={`tel:${m.phone}`} className="text-brand-600">{m.phone}</a>}
+                  {m.notes && <p className="text-ink-700">{m.notes}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <details className="mt-4 rounded-lg border border-ink-900/10 bg-white px-5 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-brand-600">Edit client details</summary>
+        <NewClientForm
+          clientId={client.id}
+          initial={{
+            name: client.name,
+            email: client.email,
+            contactTitle: client.contactTitle ?? "",
+            contactPhone: client.contactPhone ?? "",
+            companyName: client.companyName ?? "",
+            companyAddress: client.companyAddress ?? "",
+            companyPhone: client.companyPhone ?? "",
+            hourlyRate: (client.hourlyRateCents / 100).toFixed(2),
+            timezone: client.timezone,
+            multiTimezone: client.multiTimezone,
+            clientTeam: team
+          }}
+        />
+      </details>
+
+      <section className="mt-6 rounded-lg border border-ink-900/10 bg-white p-5">
+        <h2 className="font-semibold text-ink-900">Client files and notices</h2>
+        <p className="mb-4 text-xs text-ink-700">Documents, notices and schedules the client gives us.</p>
+        <ClientFiles
+          clientId={client.id}
+          files={files.map((f) => ({
+            id: f.id,
+            kind: f.kind,
+            title: f.title,
+            note: f.note,
+            fileName: f.fileName,
+            size: f.size,
+            added: fmtDate(f.createdAt, COMPANY_TIMEZONE),
+            by: f.uploadedBy.name
+          }))}
+        />
+      </section>
+
+      <section className="mt-6 rounded-lg border border-ink-900/10 bg-white p-5">
+        <h2 className="font-semibold text-ink-900">Holidays and vacations</h2>
+        <p className="mb-4 text-xs text-ink-700">Days the client&apos;s office, or someone on their team, is off. Dates are in the client&apos;s timezone.</p>
+        <ClientDaysOff
+          clientId={client.id}
+          people={[client.name, ...team.map((m) => m.name)].filter(Boolean)}
+          days={daysOff.map((d) => ({
+            id: d.id,
+            startDate: d.startDate,
+            endDate: d.endDate,
+            label: d.label,
+            person: d.person,
+            past: d.endDate < today
+          }))}
+        />
+      </section>
 
       <section className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-ink-900/10 bg-white px-4 py-3 text-sm">
         <span className="font-semibold text-ink-900">Agreements</span>

@@ -31,7 +31,7 @@ export default async function IntakeDetail({ params }: { params: { id: string } 
           <p className="mt-1 text-sm text-ink-700">Onboarding form · sent {fmtDateTime(i.createdAt, COMPANY_TIMEZONE)} Talnt time</p>
         </div>
         <Link
-          href={`/admin/clients/new?${new URLSearchParams({ name: i.contactName, email: i.email, company: i.companyName })}`}
+          href={`/admin/clients/new?${new URLSearchParams({ name: i.contactName, email: i.email, company: i.companyName, phone: i.phone, tz: i.timezone })}`}
           className="rounded-md border border-ink-900/15 bg-white px-4 py-2 text-sm font-semibold text-ink-900 hover:bg-ink-900/5"
         >
           Make them a client →

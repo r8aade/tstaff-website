@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { clientProfileData, type ClientProfileInput } from "@/lib/clientProfile";
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -10,18 +11,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not authorized." }, { status: 403 });
   }
 
-  const body = await req.json();
-  const { email, name, companyName, password, hourlyRate, timezone } = body as {
-    email?: string;
-    name?: string;
-    companyName?: string;
-    password?: string;
-    hourlyRate?: number;
-    timezone?: string;
-  };
+  const body = (await req.json()) as ClientProfileInput & { password?: string; hourlyRate?: number };
+  const { email, password, hourlyRate } = body;
+  const profile = clientProfileData(body);
+  const name = profile.name;
 
   if (!email || !name || !password) {
-    return NextResponse.json({ error: "Email, name, and password are required." }, { status: 400 });
+    return NextResponse.json({ error: "Contact name, email and password are required." }, { status: 400 });
   }
 
   const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } });
@@ -33,13 +29,11 @@ export async function POST(req: Request) {
 
   const client = await prisma.user.create({
     data: {
+      ...profile,
       email: email.toLowerCase().trim(),
-      name,
-      companyName: companyName || null,
       passwordHash,
       role: "CLIENT",
-      hourlyRateCents: hourlyRate ? Math.round(hourlyRate * 100) : 1200,
-      timezone: timezone || "America/Chicago"
+      hourlyRateCents: hourlyRate ? Math.round(hourlyRate * 100) : 1200
     }
   });
 
