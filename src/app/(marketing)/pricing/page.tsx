@@ -41,7 +41,7 @@ const faqs = [
   },
   {
     q: "Is there a contract?",
-    a: "No long-term contract. You can stop at any time with no penalty."
+    a: "No long-term contract. You sign a short service agreement online, and you can stop with 2 weeks' notice and no penalty."
   },
   {
     q: "How is my exact rate determined?",

@@ -81,6 +81,8 @@ model User {
   uploadedDocuments   EmployeeDocument[] @relation("DocumentUploader")
   reviewedAdjustments TimeAdjustment[]   @relation("AdjustmentReviewer")
   passwordTokens      PasswordToken[]
+  // Set when role = CLIENT: agreements signed in the client portal
+  clientSignatures    ClientSignature[]
 }
 
 model Employee {
@@ -389,6 +391,30 @@ model Signature {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([employeeId])
+}
+
+// One electronic signature by a client (MSA, billing policy). Keeps an exact copy of the
+// text that was signed and the signed PDF with the Talnt logo.
+model ClientSignature {
+  id             String   @id @default(cuid())
+  userId         String
+  agreementKey   String
+  title          String
+  version        Int
+  body           String
+  signerName     String
+  signerTitle    String?
+  companyName    String?
+  signatureImage String // PNG data URL of the drawn signature
+  ip             String?
+  userAgent      String?
+  pdf            Bytes
+  pdfSize        Int
+  signedAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // One-time "set your password" links sent in welcome emails. Only a SHA-256 hash of the

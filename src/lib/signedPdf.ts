@@ -53,6 +53,8 @@ export async function buildSignedPdf(opts: {
   signedAtText: string;
   ip: string | null;
   signatureId: string;
+  /** Extra signing-record rows shown under the email, e.g. company and title for clients. */
+  extraRows?: [string, string][];
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${opts.title} - ${opts.signerName}`);
@@ -139,6 +141,7 @@ export async function buildSignedPdf(opts: {
   y -= 4;
 
   const rows: [string, string][] = [
+    ...(opts.extraRows ?? []),
     ["Email", opts.email],
     ["Signed", opts.signedAtText],
     ["IP address", opts.ip ?? "not recorded"],

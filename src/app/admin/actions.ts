@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { parseSchedule } from "@/lib/schedule";
-import { getAgreement, isAgreementKey } from "@/lib/agreements";
+import { getAgreement, isAnyAgreementKey } from "@/lib/agreements";
 import crypto from "crypto";
 import { sendWelcomeEmail } from "@/lib/email";
 import { SETUP_LINK_DAYS, createSetupLink, siteUrl } from "@/lib/passwordToken";
@@ -626,7 +626,7 @@ export async function updateLead(id: string, input: { status: string; adminNote:
 export async function saveAgreement(key: string, title: string, body: string): Promise<ActionResult> {
   return run(async () => {
     await requireRole("ADMIN");
-    if (!isAgreementKey(key)) throw new Error("Agreement not found.");
+    if (!isAnyAgreementKey(key)) throw new Error("Agreement not found.");
     const t = title.trim();
     const b = body.replace(/\r\n/g, "\n").trim();
     if (!t) throw new Error("Give the agreement a title.");

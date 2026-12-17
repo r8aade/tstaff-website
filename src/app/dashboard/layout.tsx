@@ -14,7 +14,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             Talnt Staffing
           </Link>
           <div className="flex items-center gap-4">
-            <span className="text-sm text-ink-700">{session?.user?.name}</span>
+            <nav className="flex items-center gap-4 text-sm font-medium">
+              <Link href="/dashboard" className="text-ink-900 hover:text-brand-600">Your Team</Link>
+              <Link href="/dashboard/agreements" className="text-ink-900 hover:text-brand-600">Agreements</Link>
+            </nav>
+            <span className="hidden text-sm text-ink-700 sm:inline">{session?.user?.name}</span>
             <SignOutButton />
           </div>
         </div>

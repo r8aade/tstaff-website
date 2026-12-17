@@ -6,20 +6,22 @@ import AddHoursForm from "@/components/AddHoursForm";
 import { TeamTable } from "@/components/DeploymentTable";
 import { AssignmentRoleForm } from "@/components/admin/forms";
 import { getDeployments } from "@/lib/deployments";
-import { fmtCalendarDate, tzLabel } from "@/lib/time";
+import { COMPANY_TIMEZONE, fmtCalendarDate, fmtDate, tzLabel } from "@/lib/time";
+import { getClientAgreementStatus } from "@/lib/clientAgreements";
 
 export default async function ClientDetailPage({ params }: { params: { id: string } }) {
   const client = await prisma.user.findUnique({ where: { id: params.id } });
   if (!client || client.role !== "CLIENT") notFound();
 
-  const [{ entries, payments, totalHours, balanceDueCents }, [deployed], assignments] = await Promise.all([
+  const [{ entries, payments, totalHours, balanceDueCents }, [deployed], assignments, agreements] = await Promise.all([
     getClientSummary(client.id),
     getDeployments({ clientId: client.id, admin: true }),
     prisma.assignment.findMany({
       where: { clientId: client.id, active: true, employee: { archivedAt: null } },
       include: { employee: { include: { user: true } } },
       orderBy: { startDate: "asc" }
-    })
+    }),
+    getClientAgreementStatus(client.id)
   ]);
 
   return (
@@ -40,6 +42,25 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           <p className="text-xl font-bold text-ink-900">{formatCents(balanceDueCents)}</p>
         </div>
       </div>
+
+      <section className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-ink-900/10 bg-white px-4 py-3 text-sm">
+        <span className="font-semibold text-ink-900">Agreements</span>
+        {agreements.map(({ agreement, signature, current }) => (
+          <span key={agreement.key} className={current ? "text-green-700" : "text-amber-700"}>
+            {agreement.title}:{" "}
+            {current && signature ? (
+              <a href={`/api/client-agreements/${signature.id}`} target="_blank" rel="noopener" className="underline">
+                signed {fmtDate(signature.signedAt, COMPANY_TIMEZONE)}
+              </a>
+            ) : signature ? (
+              "needs the new version"
+            ) : (
+              "not signed"
+            )}
+          </span>
+        ))}
+        <Link href="/admin/agreements" className="ml-auto text-brand-600">Edit text</Link>
+      </section>
 
       <section className="mt-8">
         <h2 className="mb-3 text-lg font-semibold text-ink-900">People deployed</h2>

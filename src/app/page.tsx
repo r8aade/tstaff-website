@@ -82,7 +82,7 @@ export default function HomePage() {
             </div>
             <div className="hero__card hero__card--float">
               <span className="hero__card-label">Hourly, transparent</span>
-              <span className="hero__card-detail">No monthly fee. Cancel anytime.</span>
+              <span className="hero__card-detail">No monthly fee. Cancel with 2 weeks' notice.</span>
             </div>
           </div>
         </header>
@@ -222,7 +222,7 @@ export default function HomePage() {
               </div>
               <div className="why__point">
                 <h4>No contract lock-in</h4>
-                <p>Hourly billing, no monthly minimum. If it's not working, you stop — no penalty.</p>
+                <p>Hourly billing, no monthly minimum. If it's not working, give 2 weeks' notice and you stop — no penalty.</p>
               </div>
               <div className="why__point">
                 <h4>You meet the person first</h4>
@@ -247,7 +247,7 @@ export default function HomePage() {
               <li>Customer service staff</li>
               <li>Back-office support staff</li>
               <li>Philippines &amp; India sourced</li>
-              <li>Billed hourly, cancel anytime</li>
+              <li>Billed hourly, cancel with 2 weeks' notice</li>
             </ul>
             <a href="#quote" className="btn btn--primary">
               Get your exact rate

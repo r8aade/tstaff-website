@@ -5,6 +5,8 @@ import PayButtons from "@/components/PayButtons";
 import { TeamTable } from "@/components/DeploymentTable";
 import { getDeployments } from "@/lib/deployments";
 import { fmtCalendarDate } from "@/lib/time";
+import Link from "next/link";
+import { getClientAgreementStatus } from "@/lib/clientAgreements";
 
 export const dynamic = "force-dynamic";
 
@@ -12,13 +14,34 @@ export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
 
-  const [{ entries, payments, totalHours, balanceDueCents }, [team]] = await Promise.all([
+  const [{ entries, payments, totalHours, balanceDueCents }, [team], agreements] = await Promise.all([
     getClientSummary(userId),
-    getDeployments({ clientId: userId, admin: false })
+    getDeployments({ clientId: userId, admin: false }),
+    getClientAgreementStatus(userId)
   ]);
+  const toSign = agreements.filter((a) => !a.current);
 
   return (
     <div>
+      {toSign.length > 0 && (
+        <div className="mb-8 rounded-lg border border-brand-200 bg-brand-50 p-5">
+          <h2 className="font-semibold text-ink-900">Getting started with Talnt</h2>
+          <p className="mt-1 text-sm text-ink-700">
+            Please read and sign {toSign.length === 1 ? "this agreement" : `these ${toSign.length} agreements`} so your team can start.
+            It takes about 5 minutes.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {toSign.map((a) => (
+              <li key={a.agreement.key}>
+                <Link href={`/dashboard/sign/${a.agreement.key}`} className="font-medium text-brand-700 underline">
+                  {a.agreement.title}
+                </Link>
+                {a.signature && <span className="text-sm text-ink-700"> (updated, please sign again)</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <h1 className="text-2xl font-bold text-ink-900">Your Team</h1>
       <p className="mt-1 text-sm text-ink-700">Everyone Talnt has deployed for you: their role, what they do, and their hours.</p>
 

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveAgreement } from "@/app/admin/actions";
 import AgreementText from "@/components/AgreementText";
 
-/** View an agreement as employees see it, or edit its text (saving makes a new version). */
+/** View an agreement as the signer sees it, or edit its text (saving makes a new version). */
 export default function AgreementEditor({
   agreementKey,
   title,

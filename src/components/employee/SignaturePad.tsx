@@ -3,17 +3,25 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { signAgreement } from "@/app/app/actions";
+import { signClientAgreement } from "@/app/dashboard/actions";
 
-/** Type your name, draw your signature with a finger or mouse, agree, sign. */
+/** Type your name, draw your signature with a finger or mouse, agree, sign.
+ *  Staff sign in the app; clients (signer = "client") also give their job title and sign for their company. */
 export default function SignaturePad({
   agreementKey,
   version,
-  defaultName
+  defaultName,
+  signer = "employee",
+  companyName
 }: {
   agreementKey: string;
   version: number;
   defaultName: string;
+  signer?: "employee" | "client";
+  companyName?: string;
 }) {
+  const isClient = signer === "client";
+  const [title, setTitle] = useState("");
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -74,10 +82,13 @@ export default function SignaturePad({
     setError(null);
     if (name.trim().length < 3) return setError("Type your full legal name.");
     if (inked < 5) return setError("Draw your signature in the box.");
+    if (isClient && title.trim().length < 2) return setError("Type your job title, for example Owner or Office Manager.");
     if (!consent) return setError("Tick the box to agree to sign electronically.");
     const signature = canvasRef.current!.toDataURL("image/png");
     start(async () => {
-      const r = await signAgreement({ key: agreementKey, version, signerName: name, signature, consent });
+      const r = isClient
+        ? await signClientAgreement({ key: agreementKey, version, signerName: name, signerTitle: title, signature, consent })
+        : await signAgreement({ key: agreementKey, version, signerName: name, signature, consent });
       if (!r.ok) setError(r.error);
       else router.refresh();
     });
@@ -95,6 +106,19 @@ export default function SignaturePad({
           className="mt-1 w-full rounded-md border border-ink-900/15 px-3 py-2 text-base"
         />
       </label>
+      {isClient && (
+        <label className="block">
+          <span className="text-sm font-medium text-ink-900">Your job title</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            autoComplete="organization-title"
+            placeholder="Owner"
+            className="mt-1 w-full rounded-md border border-ink-900/15 px-3 py-2 text-base"
+          />
+          {companyName && <span className="mt-1 block text-xs text-ink-700">Signing for {companyName}.</span>}
+        </label>
+      )}
       <div>
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-ink-900">Draw your signature</span>
@@ -117,7 +141,9 @@ export default function SignaturePad({
           onChange={(e) => setConsent(e.target.checked)}
           className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600"
         />
-        I have read this agreement, I agree to it, and I agree that my electronic signature counts the same as signing on paper.
+        {isClient
+          ? "I have read this agreement, I am authorized to sign it for my company, and I agree that my electronic signature counts the same as signing on paper."
+          : "I have read this agreement, I agree to it, and I agree that my electronic signature counts the same as signing on paper."}
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button
@@ -129,7 +155,9 @@ export default function SignaturePad({
         {pending ? "Signing…" : "Sign agreement"}
       </button>
       <p className="text-xs text-ink-700">
-        A signed PDF copy is saved to your documents. Your name, the time, and your IP address are recorded with it.
+        {isClient
+          ? "A signed PDF copy is saved to your account. Your name, title, the time, and your IP address are recorded with it."
+          : "A signed PDF copy is saved to your documents. Your name, the time, and your IP address are recorded with it."}
       </p>
     </section>
   );
