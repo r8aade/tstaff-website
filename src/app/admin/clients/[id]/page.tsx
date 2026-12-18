@@ -91,7 +91,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         </div>
         <div className="rounded-lg border border-ink-900/10 bg-white p-5 text-sm">
           <h2 className="font-semibold text-ink-900">Client team</h2>
-          <p className="text-xs text-ink-700">People our staff work with.</p>
+          <p className="text-xs text-ink-700">People our staff work with. Staff on this client see this in their app.</p>
           {team.length === 0 ? (
             <p className="mt-3 text-ink-700">No one added yet. Use Edit client details below.</p>
           ) : (
@@ -135,7 +135,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
 
       <section className="mt-6 rounded-lg border border-ink-900/10 bg-white p-5">
         <h2 className="font-semibold text-ink-900">Client files and notices</h2>
-        <p className="mb-4 text-xs text-ink-700">Documents, notices and schedules the client gives us.</p>
+        <p className="mb-4 text-xs text-ink-700">Documents, notices and schedules the client gives us. Staff on this client can see and open these.</p>
         <ClientFiles
           clientId={client.id}
           files={files.map((f) => ({
@@ -153,7 +153,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
 
       <section className="mt-6 rounded-lg border border-ink-900/10 bg-white p-5">
         <h2 className="font-semibold text-ink-900">Holidays and vacations</h2>
-        <p className="mb-4 text-xs text-ink-700">Days the client&apos;s office, or someone on their team, is off. Dates are in the client&apos;s timezone.</p>
+        <p className="mb-4 text-xs text-ink-700">Days the client&apos;s office, or someone on their team, is off. Dates are in the client&apos;s timezone. Staff on this client see these, and get a note on their clock screen on the day.</p>
         <ClientDaysOff
           clientId={client.id}
           people={[client.name, ...team.map((m) => m.name)].filter(Boolean)}

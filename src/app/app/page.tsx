@@ -17,7 +17,7 @@ export default async function ClockPage() {
   const [assignments, open, recent, steps] = await Promise.all([
     prisma.assignment.findMany({
       where: { employeeId: employee.id, active: true },
-      include: { client: true },
+      include: { client: { include: { clientDaysOff: { where: { endDate: { gte: ymdInTz(new Date(now.getTime() - 86400000), "UTC") } } } } } },
       orderBy: { createdAt: "asc" }
     }),
     prisma.timeEntry.findFirst({
@@ -63,6 +63,16 @@ export default async function ClockPage() {
           <span className="text-sm font-semibold text-brand-600">Open &rarr;</span>
         </Link>
       )}
+      {assignments.flatMap((a) => {
+        const day = ymdInTz(now, a.client.timezone);
+        return a.client.clientDaysOff
+          .filter((d) => d.startDate <= day && d.endDate >= day)
+          .map((d) => (
+            <Link key={d.id} href="/app/client" className="block rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <b>{clientName(a.client)}:</b> {d.person || "Whole company"} off today ({d.label})
+            </Link>
+          ));
+      })}
       <ClockPanel
         employeeTz={tz}
         companyTz={COMPANY_TIMEZONE}
